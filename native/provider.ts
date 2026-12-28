@@ -1,11 +1,13 @@
 import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { schema } from './summarize';
 import type { Provider } from '../src/shared';
-import type { Tokens } from '../src/usage';
-import { claudeUsage, codexUsage, ollamaUsage } from './usage';
+import type { Tokens, Limit } from '../src/usage';
+import { claudeUsage, codexUsage, codexLimits, ollamaUsage } from './usage';
+import { version } from '../package.json';
 const ollama = 'http://127.0.0.1:11434/api/';
 export async function localModels() {
   try {
@@ -63,6 +65,56 @@ function launch(name: Provider, args: string[], cwd: string, signal: AbortSignal
   });
 }
 
+// A read-only account query on demand. No prompt, thread or network listener.
+export async function readLimits(signal: AbortSignal): Promise<Limit[]> {
+  const dir = mkdtempSync(join(tmpdir(), 'youtube-tldr-limits-'));
+  try {
+    const child = launch(
+      'codex',
+      [
+        'app-server',
+        '--listen',
+        'stdio://',
+        '--forced-login-method',
+        'chatgpt',
+        '--disable',
+        'plugins',
+        '--disable',
+        'apps',
+        '--disable',
+        'hooks',
+      ],
+      dir,
+      AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    );
+    const lines = createInterface({ input: child.stdout });
+    const close = () => {
+      lines.close();
+      child.kill();
+    };
+    child.on('error', close);
+    child.stdin.on('error', close);
+    child.stderr.resume();
+    const send = (method: string, id?: number, params?: object) =>
+      child.stdin.write(JSON.stringify({ method, id, params }) + '\n');
+    try {
+      send('initialize', 1, { clientInfo: { name: 'youtube_tldr', title: 'YouTube TLDR', version } });
+      for await (const line of lines) {
+        const msg = JSON.parse(line);
+        if (msg.id === 1 && msg.result) {
+          send('initialized');
+          send('account/rateLimits/read', 2);
+        } else if (msg.id === 2) return codexLimits(msg.result);
+        else if (msg.id === 1) break;
+      }
+    } finally {
+      close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return [];
+}
 function command(
   name: Provider,
   args: string[],
