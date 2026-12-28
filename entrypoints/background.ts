@@ -8,12 +8,13 @@ import {
   cacheVersion,
   errors,
   type Settings,
+  type Provider,
   type Card,
   type State,
   type Result,
 } from '../src/shared';
 import { isHome } from '../src/feed';
-import { type Limit } from '../src/usage';
+import { record, type Tokens, type Usage, type Limit } from '../src/usage';
 type Port = ReturnType<typeof browser.runtime.connect>;
 type Client = { lang: string; cards: Card[]; sent: Map<string, State> };
 type RecordItem = { at: number; state: State };
@@ -22,6 +23,7 @@ const ttl = 7 * 86400000;
 function callHost(
   msg: object,
   signal: AbortSignal,
+  track?: (tokens: Tokens | null) => void,
 ): Promise<{ error?: string; result?: Result | null; models?: string[]; limits?: Limit[] }> {
   return new Promise((resolve) => {
     let port: ReturnType<typeof browser.runtime.connectNative>;
@@ -41,8 +43,19 @@ function callHost(
         const error = browser.runtime.lastError?.message || '';
         finish({ error: /exited|broken pipe|communicating/i.test(error) ? 'offline' : 'host' });
       });
-      port.onMessage.addListener(finish);
-      port.postMessage(msg);
+      let measured = false;
+      port.onMessage.addListener((packet) => {
+        if (done) return;
+        if (track && packet && Object.hasOwn(packet, 'tokens')) {
+          measured = true;
+          track(packet.tokens);
+          return;
+        }
+        // Builds with an older helper can still generate summaries, without token counts.
+        if (track && !measured && packet?.result) track(null);
+        finish(packet);
+      });
+      port.postMessage(track ? { ...msg, progress: true } : msg);
     } catch {
       fail();
     }
@@ -59,7 +72,15 @@ export default defineBackground(() => {
   const queued: State = { kind: 'queued' };
   let resume: ReturnType<typeof setTimeout> | undefined;
   let offlineFailures = 0;
-  const ready = browser.storage.local.get(['settings', 'summaries']).then((data) => {
+  let usage: Usage = {};
+  let pending = Promise.resolve();
+  function track(provider: Provider, event: Tokens | null | 'summary') {
+    record(usage, provider, event);
+    // One writer for all tabs and concurrent calls. Storage snapshots are taken at write time.
+    pending = pending.then(() => browser.storage.local.set({ usage })).catch(() => {});
+  }
+  const ready = browser.storage.local.get(['settings', 'summaries', 'usage']).then((data) => {
+    usage = (data.usage as Usage) || {};
     settings = { ...defaults, ...(data.settings as Settings) };
     for (const [k, v] of Object.entries((data.summaries || {}) as Record<string, RecordItem>)) {
       if (k.startsWith(cacheVersion + '/') && v.state.kind === 'ready' && v.at > Date.now() - ttl)
@@ -183,6 +204,7 @@ export default defineBackground(() => {
           model: settings.model,
         },
         AbortSignal.any([controller.signal, deadline]),
+        (tokens) => track(provider, tokens),
       );
       if (controller.signal.aborted) return;
       const error = deadline.aborted ? 'timeout' : response?.error;
@@ -195,6 +217,7 @@ export default defineBackground(() => {
         if (offlineFailures >= 3) pause('offline', 60e3);
         return;
       }
+      if (response.result) track(provider, 'summary');
       remember(
         job.key,
         response.result ? { kind: 'ready', result: response.result } : { kind: 'missing' },
@@ -260,6 +283,8 @@ export default defineBackground(() => {
     switch (m.action) {
       case 'get':
         return { settings, reason: errors[reason], count: cache.size };
+      case 'usage':
+        return usage;
       case 'limits':
         return callHost({ action: 'limits', provider: 'codex' }, AbortSignal.timeout(10000));
       case 'info':
@@ -276,6 +301,7 @@ export default defineBackground(() => {
         return callHost(
           { action: 'test', provider: m.provider, language: 'en', model: m.model },
           AbortSignal.timeout(205000),
+          (tokens) => track(m.provider, tokens),
         );
       case 'save': {
         const value: Settings = m.settings;
