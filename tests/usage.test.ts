@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
+import { JSDOM } from 'jsdom';
+import { defaults } from '../src/shared';
 import { record, totals, type Usage } from '../src/usage';
 import { claudeUsage, codexLimits, codexUsage, ollamaUsage } from '../native/usage';
 
@@ -88,6 +92,86 @@ test('usage rolls over at local midnight, retains a week and preserves lifetime 
   assert.equal(Object.keys(book.codex!.days).length, 7);
   assert.equal(totals(book.codex, 'week', new Date(2026, 4, 1)).input, 0);
 });
+
+for (const platform of ['chrome-mv3', 'firefox-mv2']) {
+  test(
+    platform + ' popup shows isolated provider totals, live updates and optional account limits',
+    async (t) => {
+      const build = (file: string) => readFileSync('.output/' + platform + '/' + file, 'utf8');
+      const html = build('popup.html');
+      const dom = new JSDOM(html, { url: 'https://example.test/popup.html', runScripts: 'outside-only' });
+      t.after(() => dom.window.close());
+      const w = dom.window,
+        book: Usage = {};
+      record(book, 'codex', { input: 100, output: 10, cached: 50 });
+      record(book, 'codex', 'summary');
+      record(book, 'codex', { input: 40, output: 1, cached: 0 }, new Date(2020, 0, 1));
+      record(book, 'claude', null);
+      let watched: Function,
+        queries = 0;
+      const api = {
+        runtime: {
+          id: 'test',
+          sendMessage: async (m: any) => {
+            if (m.action === 'get') return { settings: { ...defaults, enabled: true, consent: true } };
+            if (m.action === 'info') return { models: [] };
+            if (m.action === 'usage') return structuredClone(book);
+            if (m.action === 'limits' && ++queries === 1)
+              return {
+                limits: [
+                  { minutes: 300, percent: 14, resetsAt: 1799022754 },
+                  { minutes: 10080, percent: 4, resetsAt: null },
+                ],
+              };
+            if (m.action === 'limits') return { error: 'offline' };
+            throw Error('unexpected action');
+          },
+        },
+        storage: { onChanged: { addListener: (f: Function) => (watched = f) } },
+      };
+      Object.assign(w, platform.startsWith('chrome') ? { chrome: api } : { browser: api });
+      w.eval(build(html.match(/src="\/(chunks\/popup-[^"]+\.js)"/)![1]!));
+      await delay(10);
+      const root = w.document.querySelector('main')!.shadowRoot!;
+      const q = (s: string) => root.querySelector<HTMLElement>(s)!;
+      assert.equal(queries, 0);
+      q('#view-usage').click();
+      await delay(10);
+      assert.equal(q('#usage').hidden, false);
+      assert.equal(q('#settings').hidden, true);
+      assert.equal(q('#total').textContent, '110');
+      assert.match(q('#cached').textContent!, /50 cached/);
+      assert.match(q('#activity').textContent!, /1 summary · 1 model call/);
+      assert.match(q('#windows').textContent!, /5-hour limit14% used/);
+      assert.match(q('#windows').textContent!, /Weekly limit4% used/);
+      assert.equal(root.querySelectorAll('progress').length, 2);
+      q('[data-period="all"]').click();
+      assert.equal(q('#total').textContent, '151');
+      record(book, 'codex', { input: 10, output: 5, cached: 0 });
+      watched!({ usage: {} }, 'local');
+      await delay(10);
+      assert.equal(q('#total').textContent, '166');
+      assert.equal(queries, 1);
+      q('#refresh').click();
+      await delay(10);
+      assert.match(q('#windows').textContent!, /unavailable/);
+      assert.equal(q('#total').textContent, '166');
+      const filter = q('#filter') as HTMLSelectElement;
+      filter.value = 'claude';
+      filter.dispatchEvent(new w.Event('change', { bubbles: true }));
+      assert.equal(q('#account').hidden, true);
+      assert.equal(q('#total').textContent, '—');
+      assert.match(q('#detail').textContent!, /unavailable/);
+      filter.value = 'ollama';
+      filter.dispatchEvent(new w.Event('change', { bubbles: true }));
+      assert.equal(q('#total').textContent, '0');
+      assert.equal(queries, 2);
+      q('#view-usage').click();
+      assert.equal((q('#provider') as HTMLSelectElement).value, 'codex');
+      assert.equal(q('#usage').hidden, true);
+    },
+  );
+}
 
 test('native helper sends counts for every attempt before the final answer, even after bad model JSON', async (t) => {
   const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
