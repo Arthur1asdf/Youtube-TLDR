@@ -66,6 +66,18 @@ export default defineBackground(() => {
         cache.set(k, v);
     }
   });
+  // This explicit, per-user build flag is absent from both distributable builds.
+  if (import.meta.env.CHROME && import.meta.env.WXT_TLDR_PERSONAL === 'codex') {
+    browser.runtime.onInstalled.addListener(async ({ reason }) => {
+      if (reason !== 'install') return;
+      await ready;
+      if ((await browser.storage.local.get('settings')).settings) return;
+      settings = { ...defaults, provider: 'codex', enabled: true, consent: true };
+      await browser.storage.local.set({ settings });
+      refresh();
+      await browser.tabs.create({ url: 'https://www.youtube.com/' });
+    });
+  }
   const emit = (port: Port, msg: unknown) => {
     try {
       port.postMessage(msg);
@@ -237,5 +249,48 @@ export default defineBackground(() => {
       client.cards = m.cards.slice(0, 48).filter((c: Card) => validID(c.id) && Number.isFinite(c.rank));
       void pump();
     });
+  });
+  browser.runtime.onMessage.addListener(async (m, sender) => {
+    if (
+      sender.id !== browser.runtime.id ||
+      !sender.url?.startsWith(browser.runtime.getURL('/popup.html'))
+    )
+      return;
+    await ready;
+    switch (m.action) {
+      case 'get':
+        return { settings, reason: errors[reason], count: cache.size };
+      case 'limits':
+        return callHost({ action: 'limits', provider: 'codex' }, AbortSignal.timeout(10000));
+      case 'info':
+        return callHost({ action: 'info' }, AbortSignal.timeout(8000));
+      case 'clear':
+        await browser.storage.local.remove('summaries');
+        cache.clear();
+        return { ok: true };
+      case 'retry':
+        refresh();
+        return { ok: true };
+      case 'test':
+        if (!['codex', 'claude', 'ollama'].includes(m.provider)) return { error: 'config' };
+        return callHost(
+          { action: 'test', provider: m.provider, language: 'en', model: m.model },
+          AbortSignal.timeout(205000),
+        );
+      case 'save': {
+        const value: Settings = m.settings;
+        if (
+          !value ||
+          !['claude', 'ollama', 'codex'].includes(value.provider) ||
+          (value.language !== 'auto' && !validLang(value.language)) ||
+          typeof value.model !== 'string'
+        )
+          return { error: 'config' };
+        settings = { ...value };
+        await browser.storage.local.set({ settings });
+        refresh();
+        return { ok: true };
+      }
+    }
   });
 });
