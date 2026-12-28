@@ -1,6 +1,7 @@
 import { mark } from './card';
 import { errors, providers, type Settings, type Provider } from './shared';
 import css from './panel.css?inline';
+import { usageMarkup, usagePanel } from './usage-panel';
 const languages =
   'en es fr de zh-Hans zh-Hant ja ko pt it nl pl tr vi id hi th ar he ru uk sv fi da no ro el hu cs bn fil ta fa ur ms ca hr sr bg sk sl et lv lt is sw'.split(
     ' ',
@@ -14,6 +15,7 @@ export async function panel(
     reason?: string;
     count?: number;
     close?: () => void;
+    onUsage?: (listener: () => void) => void;
   } = {},
 ) {
   const prefs = { ...value };
@@ -24,7 +26,7 @@ export async function panel(
     '</style>' +
     `
  <main>
-  <header><span class="icon">${mark}</span><h1>YouTube TLDR</h1>${options.close ? '<button class="x" aria-label="Close settings">×</button>' : ''}</header>
+  <header><span class="icon">${mark}</span><h1>YouTube TLDR</h1><button id="view-usage" aria-controls="usage"></button>${options.close ? '<button class="x" aria-label="Close settings">×</button>' : ''}</header>
   <section id="settings">
   <label class="line"><span><strong>Home summaries</strong><small id="caption">Summarize as you scroll</small></span><input type="checkbox" role="switch" id="enabled"></label>
   <label class="line"><span>Include Shorts</span><input type="checkbox" role="switch" id="shorts"></label>
@@ -36,6 +38,7 @@ export async function panel(
   <button id="save" class="primary"></button>
   <footer><button id="test">Test connection</button><button id="clear">Clear cache</button></footer>
   </section>
+  ${usageMarkup}
  </main>`;
   const q = <T extends HTMLElement = HTMLElement>(id: string) => r.querySelector<T>('#' + id)!;
   const enabled = q<HTMLInputElement>('enabled'),
@@ -61,6 +64,7 @@ export async function panel(
   shorts.checked = value.shorts;
   lang.value = value.language;
   provider.value = value.provider;
+  usagePanel(r, request, options.demo, options.onUsage);
   const info = options.demo ? { models: ['Local model (sample)'] } : await request({ action: 'info' });
   for (const m of info.models || []) model.add(new Option(m, m));
   if (!model.options.length) model.add(new Option('No downloaded models found', ''));

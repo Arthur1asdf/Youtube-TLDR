@@ -8,6 +8,10 @@ async function start() {
   await panel(root, data?.settings || defaults, request, {
     reason: data?.reason,
     count: data?.count,
+    onUsage: (listener) =>
+      browser.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && changes.usage) listener();
+      }),
   });
 }
 void start().catch(() => (root.textContent = 'Could not load settings. Reopen the extension to retry.'));
