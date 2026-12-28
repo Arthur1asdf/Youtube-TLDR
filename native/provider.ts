@@ -5,7 +5,21 @@ import { join } from 'node:path';
 import { schema } from './summarize';
 import type { Provider } from '../src/shared';
 import type { Tokens } from '../src/usage';
-import { claudeUsage, codexUsage } from './usage';
+import { claudeUsage, codexUsage, ollamaUsage } from './usage';
+const ollama = 'http://127.0.0.1:11434/api/';
+export async function localModels() {
+  try {
+    const r = await fetch(ollama + 'tags', { redirect: 'error', signal: AbortSignal.timeout(4000) });
+    const { models } = (await r.json()) as any;
+    return models
+      .filter(
+        (m: any) => !m.remote_host && !m.remote_model && m.size > 1e6 && !/[-:]cloud\b/i.test(m.name),
+      )
+      .map((m: any) => m.name as string) as string[];
+  } catch {
+    return [];
+  }
+}
 function env() {
   const e: NodeJS.ProcessEnv = {};
   for (const k of [
@@ -110,7 +124,34 @@ export async function withProvider<T>(
   work: (ask: (input: string) => Promise<string>) => Promise<T>,
   report: (tokens: Tokens | null) => void,
 ): Promise<T> {
-  if (name === 'ollama') throw Error('model');
+  if (name === 'ollama') {
+    if (!(await localModels()).includes(model)) throw Error('model');
+    return work(async (input) => {
+      const timeout = AbortSignal.timeout(180000);
+      try {
+        const r = await fetch(ollama + 'chat', {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.any([signal, timeout]),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model,
+            stream: false,
+            think: false,
+            format: schema,
+            options: { temperature: 0, num_ctx: 16384 },
+            messages: [{ role: 'user', content: input }],
+          }),
+        });
+        if (!r.ok) throw Error();
+        const result = (await r.json()) as any;
+        report(ollamaUsage(result));
+        return result.message.content;
+      } catch {
+        throw Error(timeout.aborted ? 'timeout' : 'offline');
+      }
+    });
+  }
   const dir = mkdtempSync(join(tmpdir(), 'youtube-tldr-'));
   try {
     if (name === 'claude') {
