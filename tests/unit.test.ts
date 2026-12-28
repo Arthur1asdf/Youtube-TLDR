@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { findVideos, isHome, ranked } from '../src/feed';
-import { defaults, keyFor, timecode, validID, validLang } from '../src/shared';
+import { defaults, SAMPLE, keyFor, timecode, validID, validLang } from '../src/shared';
 import { parseTrack, captions } from '../native/captions';
+import { summarize } from '../native/summarize';
 
 test('scope is only desktop Home and valid video identifiers', () => {
   assert.ok(isHome(new URL('https://www.youtube.com/?theme=dark')));
@@ -94,6 +95,51 @@ test('public transcript chooses creator over automatic captions and rejects redi
   const result = await captions('aaaaaaaaaaa', 'en', new AbortController().signal);
   assert.match(seen, /kind=creator/);
   assert.equal(result[0]?.start, 20);
+});
+test('insufficient information does not trigger a request', async () => {
+  assert.equal(
+    await summarize([], 'en', async () => {
+      throw Error();
+    }),
+    null,
+  );
+  assert.equal(await summarize(SAMPLE, 'en', async () => '{"sentence":"","points":[]}'), null);
+});
+test('only caption indices are accepted as timestamp evidence', async () => {
+  const result = await summarize(SAMPLE, 'es', async (s) => {
+    assert.ok(s.includes('language es'));
+    return JSON.stringify({
+      sentence: 'Una prueba.',
+      points: [
+        { index: 3, text: 'Final.' },
+        { index: 1, text: 'El camino.' },
+      ],
+    });
+  });
+  assert.deepEqual(
+    result?.points.map((p) => p.time),
+    [45, 170],
+  );
+  for (const index of [4, -1, 0.2, '1']) {
+    await assert.rejects(
+      () =>
+        summarize(SAMPLE, 'en', async () =>
+          JSON.stringify({ sentence: 'Test.', points: [{ index, text: 'oops' }] }),
+        ),
+      /invalid/,
+    );
+  }
+});
+test('long transcripts preserve the ending and source indices', async () => {
+  let calls = 0;
+  const many = Array.from({ length: 500 }, (_, i) => ({ start: i * 5, text: 'word '.repeat(24) }));
+  const r = await summarize(many, 'en', async (s) => {
+    const rows = JSON.parse(s.split('DATA:\n')[1]!);
+    calls++;
+    return JSON.stringify({ sentence: 'Done.', points: [{ index: rows.at(-1).index, text: 'Ending.' }] });
+  });
+  assert.ok(calls > 2);
+  assert.equal(r?.points[0]?.time, 2495);
 });
 test('cache is scoped to provider, language and local model', () => {
   const k = (language: string, s = defaults) => keyFor('aaaaaaaaaaa', language, s);
