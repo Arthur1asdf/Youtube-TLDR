@@ -212,5 +212,93 @@ for (const name of ['chrome-mv3', 'firefox-mv2']) {
     w.dispatchEvent(new w.Event('yt-navigate-finish'));
     await until(() => !!summary()?.querySelector('button'));
     assert.equal(requests.length, 2);
+    const rootOf = (el: Element) => el.querySelector('[data-tldr]')?.shadowRoot;
+    assert.equal(persisted.usage.codex.total.calls, 2);
+    // Leave a row while its two summaries are still in progress.
+    const slow = [add('eeeeeeeeeee'), add('fffffffffff')];
+    await until(() => held.size === 2);
+    const rect = slow[0]!.getBoundingClientRect;
+    for (const el of slow) el.getBoundingClientRect = () => ({ ...rect(), top: -500, bottom: -260 });
+    const list = add('ddddddddddd');
+    w.dispatchEvent(new w.Event('scroll'));
+    await until(() => !!rootOf(list)?.querySelector('.queued'));
+    assert.equal(running, 2);
+    for (const finish of held.values()) finish();
+    await until(() => !!rootOf(list)?.querySelector('.ready'));
+    rootOf(list)!.querySelector('button')!.click();
+    assert.equal(rootOf(list)!.querySelectorAll('p strong').length, 8);
+    assert.equal(rootOf(list)!.querySelector('.bottom-line'), null);
+    assert.equal(rootOf(list)!.querySelectorAll('p a')[7]?.textContent, '3:30');
+    const originalList = rootOf(list);
+    list.getBoundingClientRect = () => ({ ...rect(), top: -900, bottom: -660 });
+    for (const el of slow) el.getBoundingClientRect = rect;
+    w.dispatchEvent(new w.Event('scroll'));
+    await until(() => slow.every((el) => !!rootOf(el)?.querySelector('.ready')));
+    assert.equal(requests.length, 5);
+    assert.equal(persisted.usage.codex.total.calls, 5);
+    assert.equal(persisted.usage.codex.total.summaries, 4);
+    list.getBoundingClientRect = rect;
+    w.dispatchEvent(new w.Event('scroll'));
+    await delay(300);
+    assert.equal(rootOf(list), originalList);
+    assert.equal(rootOf(list)?.querySelector('button')?.textContent, 'Show less');
+    // YouTube can also replace the entire rich item outside the viewport.
+    list.querySelector('[data-tldr]')!.remove();
+    await until(() => !!rootOf(list)?.querySelector('.ready'));
+    assert.equal(rootOf(list)?.querySelector('button')?.textContent, 'Show less');
+    // Three inaccessible transcripts and bad model output must not stop later rows.
+    const bad = ['captions', 'captions', 'captions', 'invalid', 'timeout'].map((code, i) => {
+      const id = 'fail000000' + i;
+      failures.set(id, code);
+      return add(id);
+    });
+    for (let batch = 0; batch < 4; batch++) {
+      const group = Array.from({ length: 16 }, (_, i) =>
+        add('row' + String(batch * 16 + i).padStart(8, '0')),
+      );
+      await until(() => group.every((el) => !!rootOf(el)?.querySelector('.ready')));
+      group.forEach((el) => el.remove());
+    }
+    assert.equal(peak, 2);
+    assert.ok(bad.every((el) => !!rootOf(el)?.querySelector('.error')));
+    assert.equal(document.querySelector('[role=status]'), null);
+    rootOf(bad[0]!)!.querySelector('button')!.click();
+    await until(() => !!rootOf(bad[0]!)?.querySelector('.ready'));
+    assert.equal(requests.filter((r) => r.id === 'fail0000000').length, 2);
+    assert.equal(requests.filter((r) => r.id === 'eeeeeeeeeee').length, 1);
+    first.querySelector('a')!.setAttribute('href', '/watch?v=ccccccccccc');
+    await until(() => !!document.querySelector('[role=status]'));
+    assert.ok(document.querySelector('[role=status]')?.textContent?.includes('usage limit'));
+    assert.ok(!summary());
+    assert.ok(rootOf(list)?.querySelector('.ready'));
+    const sender = { id: 'test', url: 'chrome-extension://test/popup.html' };
+    await Promise.all(
+      listeners.emit({ action: 'save', settings: { ...defaults, enabled: false } }, sender),
+    );
+    await until(() => !document.querySelector('[data-tldr]'));
+    const popup = (action: string, extra = {}) => listeners.emit({ action, ...extra }, sender)[0];
+    const before = structuredClone(persisted.usage);
+    assert.equal(before.codex.total.summaries, 69);
+    // One extra call for a retry, one answer rejected by validation.
+    assert.equal(before.codex.total.calls, 71);
+    assert.equal(before.codex.total.input, 7010);
+    assert.equal(JSON.stringify(before).includes('aaaaaaaaaaa'), false);
+    await popup('clear');
+    assert.equal(persisted.summaries, undefined);
+    assert.deepEqual(structuredClone(await popup('usage')), before);
+    await popup('test', { provider: 'claude', model: '' });
+    assert.deepEqual(persisted.usage.claude.total, {
+      calls: 1,
+      summaries: 0,
+      missing: 0,
+      input: 100,
+      output: 5,
+      cached: 30,
+    });
+    assert.deepEqual(persisted.usage.codex, before.codex);
+    assert.equal(
+      await listeners.emit({ action: 'usage' }, { id: 'test', url: 'https://www.youtube.com/' })[0],
+      undefined,
+    );
   });
 }
