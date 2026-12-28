@@ -1,0 +1,162 @@
+import { mark } from './card';
+import { errors, providers, type Settings, type Provider } from './shared';
+import css from './panel.css?inline';
+const languages =
+  'en es fr de zh-Hans zh-Hant ja ko pt it nl pl tr vi id hi th ar he ru uk sv fi da no ro el hu cs bn fil ta fa ur ms ca hr sr bg sk sl et lv lt is sw'.split(
+    ' ',
+  );
+export async function panel(
+  root: HTMLElement,
+  value: Settings,
+  request: (msg: any) => Promise<any>,
+  options: {
+    demo?: boolean;
+    reason?: string;
+    count?: number;
+    close?: () => void;
+  } = {},
+) {
+  const prefs = { ...value };
+  const r = root.shadowRoot || root.attachShadow({ mode: 'open' });
+  r.innerHTML =
+    '<style>' +
+    css +
+    '</style>' +
+    `
+ <main>
+  <header><span class="icon">${mark}</span><h1>YouTube TLDR</h1>${options.close ? '<button class="x" aria-label="Close settings">×</button>' : ''}</header>
+  <section id="settings">
+  <label class="line"><span><strong>Home summaries</strong><small id="caption">Summarize as you scroll</small></span><input type="checkbox" role="switch" id="enabled"></label>
+  <label class="line"><span>Include Shorts</span><input type="checkbox" role="switch" id="shorts"></label>
+  <label class="field">Summary language<select id="lang"></select></label>
+  <label class="field">AI provider<select id="provider"><option value="codex">Codex</option><option value="claude">Claude Code</option><option value="ollama">Ollama</option></select></label>
+  <label class="field" id="local" hidden>Local model<select id="model"></select></label>
+  <p id="privacy"></p>
+  <div id="message" role="status"></div>
+  <button id="save" class="primary"></button>
+  <footer><button id="test">Test connection</button><button id="clear">Clear cache</button></footer>
+  </section>
+ </main>`;
+  const q = <T extends HTMLElement = HTMLElement>(id: string) => r.querySelector<T>('#' + id)!;
+  const enabled = q<HTMLInputElement>('enabled'),
+    shorts = q<HTMLInputElement>('shorts'),
+    provider = q<HTMLSelectElement>('provider'),
+    lang = q<HTMLSelectElement>('lang'),
+    model = q<HTMLSelectElement>('model'),
+    save = q<HTMLButtonElement>('save'),
+    test = q<HTMLButtonElement>('test'),
+    clear = q<HTMLButtonElement>('clear');
+  const msg = (s: string, error = false) => {
+    q('message').textContent = s;
+    q('message').className = error ? 'bad' : '';
+  };
+  r.querySelector('.x')?.addEventListener('click', () => options.close?.());
+  lang.add(new Option('Match YouTube', 'auto'));
+  const names = new Intl.DisplayNames(['en'], { type: 'language' });
+  for (const [v, l] of languages
+    .map((v) => [v, names.of(v) ?? v] as const)
+    .sort((a, b) => a[1].localeCompare(b[1])))
+    lang.add(new Option(l, v));
+  enabled.checked = value.consent ? value.enabled : true;
+  shorts.checked = value.shorts;
+  lang.value = value.language;
+  provider.value = value.provider;
+  const info = options.demo ? { models: ['Local model (sample)'] } : await request({ action: 'info' });
+  for (const m of info.models || []) model.add(new Option(m, m));
+  if (!model.options.length) model.add(new Option('No downloaded models found', ''));
+  if (value.model && info.models?.includes(value.model)) model.value = value.model;
+  function update() {
+    prefs.enabled = enabled.checked;
+    prefs.shorts = shorts.checked;
+    prefs.language = lang.value;
+    prefs.provider = provider.value as Provider;
+    prefs.model = model.value;
+    const local = prefs.provider === 'ollama';
+    q('local').hidden = !local;
+    q('caption').textContent = enabled.checked
+      ? 'Visible videos first, then upcoming rows'
+      : 'New requests paused';
+    q('privacy').textContent = options.demo
+      ? 'Sample feed only. Provider and language choices are saved here for preview. No AI calls are made.'
+      : !prefs.enabled
+        ? 'Saved summaries stay on this device.'
+        : (local
+            ? 'A downloaded model processes captions, titles and item labels locally.'
+            : 'Captions, titles and item labels go to ' +
+              (prefs.provider === 'codex' ? 'OpenAI' : 'Anthropic') +
+              ' via ' +
+              providers[prefs.provider] +
+              ' and use your allowance.') + ' Use only where automated caption access is permitted.';
+    save.textContent = !prefs.enabled
+      ? 'Save and pause'
+      : options.demo
+        ? 'Save settings'
+        : !value.consent || prefs.provider !== value.provider
+          ? 'Test and enable'
+          : 'Save and resume';
+  }
+  update();
+  if (info.error || options.reason) msg(options.reason || errors.host!, true);
+  if (options.demo) {
+    test.hidden = true;
+    clear.textContent = 'Reset preview';
+  } else clear.textContent = 'Clear cache (' + (options.count || 0) + ')';
+  q('settings').addEventListener('change', () => {
+    msg('');
+    update();
+  });
+  async function check() {
+    if (prefs.provider === 'ollama' && !prefs.model) {
+      msg(errors.model!, true);
+      return false;
+    }
+    msg('Checking ' + providers[prefs.provider] + ' with a sample transcript…');
+    const result = await request({ action: 'test', provider: prefs.provider, model: prefs.model });
+    if (result?.result?.sentence) {
+      msg('Connected · ' + result.result.sentence);
+      return true;
+    }
+    msg(errors[result?.error] || errors.invalid!, true);
+    return false;
+  }
+  async function action(fn: () => Promise<void>) {
+    const fields = r.querySelectorAll<HTMLInputElement>('input,button,select');
+    fields.forEach((e) => (e.disabled = true));
+    try {
+      await fn();
+    } catch {
+      msg(errors.host!, true);
+    } finally {
+      fields.forEach((e) => (e.disabled = false));
+    }
+  }
+  test.onclick = () =>
+    action(async () => {
+      await check();
+    });
+  clear.onclick = () =>
+    action(async () => {
+      await request({ action: 'clear' });
+      clear.textContent = 'Clear cache (0)';
+      msg('Cache cleared.');
+    });
+  save.onclick = () =>
+    action(async () => {
+      update();
+      const needsTest =
+        !value.consent ||
+        prefs.provider !== value.provider ||
+        (prefs.provider === 'ollama' && prefs.model !== value.model);
+      if (!options.demo && prefs.enabled && needsTest && !(await check())) return;
+      prefs.consent = prefs.enabled || value.consent;
+      const saved = await request({ action: 'save', settings: prefs });
+      if (!saved?.ok) {
+        msg('Could not save. Retry.', true);
+        return;
+      }
+      Object.assign(value, prefs);
+      update();
+      msg(prefs.enabled ? 'Saved. Summaries are on.' : 'Paused.');
+      options.close?.();
+    });
+}
