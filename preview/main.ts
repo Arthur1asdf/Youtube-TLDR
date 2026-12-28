@@ -2,10 +2,12 @@ import {
   createElement,
   Menu,
   Search,
+  Settings2,
   X,
   Bookmark,
   History,
   House,
+  CircleHelp,
   EllipsisVertical,
   Check,
   BadgeCheck,
@@ -16,6 +18,8 @@ import {
 } from 'lucide';
 import { cardNode, mark } from '../src/card';
 import { defaults, timecode, type Settings } from '../src/shared';
+import { panel } from '../src/panel';
+import { record, type Usage } from '../src/usage';
 import { stateOf, videos, type Film } from './library';
 declare const pictures: Record<string, string>;
 const icon = (i: typeof Menu, n = 22) =>
@@ -47,6 +51,8 @@ const tabs = [
   ['Home', House],
   ['Saved', Bookmark],
   ['History', History],
+  ['Settings', Settings2],
+  ['About', CircleHelp],
 ] as const;
 const topics = ['All', 'Technology', 'Travel', 'Science', 'Design', 'Music', 'Cooking', 'Sports'];
 document.body.innerHTML = `
@@ -54,7 +60,8 @@ document.body.innerHTML = `
  <div class="left"><button id="menu" class="circle" aria-label="Toggle navigation">${icon(Menu, 23)}</button>
  <button id="logo" aria-label="YouTube preview home">${svg}<b>YouTube</b></button><span class="demo">Preview</span></div>
  <form role="search"><input type="search" placeholder="Search" aria-label="Filter sample videos"><button aria-label="Search preview">${icon(Search, 21)}</button></form>
- <div class="right"></div>
+ <div class="right"><button id="settings" aria-label="TLDR settings">${mark} TLDR ${icon(Settings2, 17)}</button>
+ <button class="user" aria-label="About this preview">A</button></div>
 </header>
 <nav>${tabs.map(([t, i]) => '<button data-tab="' + t + '">' + icon(i, 22) + t + '</button>').join('')}</nav>
 <main><div class="filters"></div><div id="trail"></div><div class="grid"></div></main>
@@ -69,11 +76,75 @@ function toast(message: string) {
   clearTimeout(snackTimer);
   snackTimer = window.setTimeout(() => (snack.hidden = true), 2600);
 }
+function openSettings() {
+  const sample: Usage = {};
+  for (const offset of [12, 3, 0]) {
+    const day = new Date();
+    day.setDate(day.getDate() - offset);
+    for (const provider of ['codex', 'claude', 'ollama'] as const) {
+      const input = { codex: 8942, claude: 5140, ollama: 2046 }[provider];
+      for (let i = 0; i < 6; i++) {
+        record(
+          sample,
+          provider,
+          { input: input + 10 * i, output: 215 + i, cached: provider === 'ollama' ? 0 : 1024 },
+          day,
+        );
+        if (i < 5) record(sample, provider, 'summary', day);
+      }
+    }
+  }
+  dlg.className = 'drawer';
+  dlg.innerHTML = '<div class="panel"></div>';
+  dlg.showModal();
+  void panel(
+    q('.panel'),
+    { ...settings },
+    async (m) => {
+      if (m.action === 'usage') return sample;
+      if (m.action === 'limits')
+        return {
+          limits: [
+            { minutes: 300, percent: 26, resetsAt: Date.now() / 1000 + 7200 },
+            { minutes: 10080, percent: 49, resetsAt: Date.now() / 1000 + 320000 },
+          ],
+        };
+      if (m.action === 'save') {
+        settings = m.settings;
+        toast(settings.enabled ? 'Preview settings saved' : 'Summaries paused');
+      }
+      if (m.action === 'clear') {
+        settings = { ...initial };
+        saved = [];
+        hidden = [];
+        seen = [];
+        home();
+        dlg.close();
+        toast('Preview reset');
+      }
+      store();
+      draw();
+      return { ok: true };
+    },
+    { demo: true, close: () => dlg.close() },
+  );
+}
 function modal(html: string) {
   dlg.className = 'modal';
   dlg.innerHTML = '<button class="close circle" aria-label="Close">' + icon(X, 19) + '</button>' + html;
   q('.close').onclick = () => dlg.close();
   if (!dlg.open) dlg.showModal();
+}
+function about() {
+  modal(
+    '<div class="detail"><div class="word">' +
+      mark +
+      ' YouTube TLDR</div><h2>Try the Home feed</h2><p>This standalone preview uses fictional videos and prepared summaries.</p><p>Choose <b>Show more</b> for takeaways. Select a time to see the matching excerpt. On YouTube, the link opens the video at that moment.</p><p>Use the TLDR controls to pause cards or include Shorts. Provider and language selections only affect live inference in the extension.</p><button id="configure">Explore settings</button></div>',
+  );
+  q('#configure').onclick = () => {
+    dlg.close();
+    openSettings();
+  };
 }
 function show(v: Film, sec = 0) {
   seen = [v.image, ...seen.filter((i) => i !== v.image)];
@@ -149,6 +220,7 @@ const lettering: Record<string, string> = {
 function draw() {
   const grid = q('.grid');
   grid.replaceChildren();
+  q('#settings').classList.toggle('paused', !settings.enabled);
   document
     .querySelectorAll<HTMLElement>('[data-tab]')
     .forEach((b) => b.classList.toggle('active', b.dataset.tab === page));
@@ -235,11 +307,15 @@ function home() {
   draw();
 }
 q('#logo').onclick = home;
+q('#settings').onclick = openSettings;
+q('.user').onclick = about;
 q('#menu').onclick = () => document.body.classList.toggle('wide');
 document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(
   (b) =>
     (b.onclick = () => {
       const t = b.dataset.tab!;
+      if (t === 'Settings') return openSettings();
+      if (t === 'About') return about();
       home();
       page = t;
       draw();
