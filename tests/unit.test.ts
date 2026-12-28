@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { findVideos, isHome, ranked } from '../src/feed';
-import { defaults, keyFor, validID, validLang } from '../src/shared';
+import { defaults, keyFor, timecode, validID, validLang } from '../src/shared';
+import { parseTrack } from '../native/captions';
 
 test('scope is only desktop Home and valid video identifiers', () => {
   assert.ok(isHome(new URL('https://www.youtube.com/?theme=dark')));
@@ -45,6 +46,22 @@ test('grid detects recycled, nested and duplicate cards, skipping ads and Shorts
   first.querySelector('a')!.href = '/watch?v=zzzzzzzzzzz';
   assert.equal(findVideos(main, false).get(first)?.id, 'zzzzzzzzzzz');
   dom.window.close();
+});
+test('VTT, SRT, public caption files and sound labels', () => {
+  const s =
+    'WEBVTT\n\n00:00:02.432 --> 00:00:04.500\n[Music]\n\n00:01:01.000 --> 00:01:03.000\nA &amp; B\ncontinued';
+  assert.deepEqual(parseTrack(s), [{ text: 'A & B continued', start: 61 }]);
+  assert.deepEqual(parseTrack('1\r\n01:12:55,000 --> 01:13:00,000\r\nText'), [
+    { text: 'Text', start: 4375 },
+  ]);
+  assert.equal(timecode(4375), '1:12:55');
+  assert.deepEqual(parseTrack('<transcript><text start="9.88">Hi!</text></transcript>'), [
+    { text: 'Hi!', start: 9 },
+  ]);
+  assert.deepEqual(parseTrack('{"events":[{"tStartMs":2100,"segs":[{"utf8":"Hello"}]}]}'), [
+    { text: 'Hello', start: 2 },
+  ]);
+  assert.throws(() => parseTrack(''));
 });
 test('cache is scoped to provider, language and local model', () => {
   const k = (language: string, s = defaults) => keyFor('aaaaaaaaaaa', language, s);
