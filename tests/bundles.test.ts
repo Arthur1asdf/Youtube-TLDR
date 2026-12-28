@@ -350,3 +350,108 @@ for (const name of ['chrome-mv3', 'firefox-mv2']) {
     );
   });
 }
+
+for (const provider of ['codex', 'ollama'] as const) {
+  test(
+    provider + ' prepares one extra visible transcript, prioritizes clicks and drops stale work',
+    async () => {
+      const capacity = provider === 'codex' ? 2 : 1;
+      const connection = new Channel();
+      const jobs = new Map<string, ReturnType<typeof port>>();
+      const running = new Set<string>();
+      const starts: string[] = [];
+      const runtime = {
+        id: 'test',
+        onConnect: connection,
+        onMessage: new Channel(),
+        connectNative() {
+          const host = port();
+          let id: string;
+          host.postMessage = (m: any) => {
+            if (m.action === 'start') {
+              assert.ok(!running.has(id));
+              running.add(id);
+              starts.push(id);
+              return;
+            }
+            assert.ok(m.prepare);
+            id = m.id;
+            jobs.set(id, host);
+            host.onDisconnect.addListener(() => {
+              running.delete(id);
+              jobs.delete(id);
+            });
+          };
+          return host;
+        },
+      };
+      const storage = {
+        local: {
+          get: async () => ({ settings: { ...defaults, provider, enabled: true, consent: true } }),
+          set: async () => {},
+        },
+      };
+      runInNewContext(readFileSync('.output/chrome-mv3/background.js', 'utf8'), {
+        chrome: { runtime, storage },
+        AbortController,
+        AbortSignal,
+        URL,
+        console,
+        setTimeout,
+        clearTimeout,
+      });
+      const page = Object.assign(port(), { sender: { url: 'https://www.youtube.com/' } });
+      connection.emit(page);
+      const a = 'aaaaaaaaaaa',
+        b = 'bbbbbbbbbbb',
+        c = 'ccccccccccc',
+        d = 'ddddddddddd',
+        chosen = 'fffffffffff';
+      const cards = capacity === 2 ? [a, b, c, d] : [a, c, d];
+      const send = async (ids: string[]) => {
+        await Promise.all(
+          page.onMessage.emit({
+            href: page.sender.url,
+            lang: 'en',
+            cards: ids.map((id, rank) => ({ id, rank: id === chosen ? -1 : rank, short: false })),
+          }),
+        );
+        await delay(0);
+      };
+      const ready = (id: string) => jobs.get(id)!.onMessage.emit({ prepared: true });
+      const finish = async (id: string) => {
+        jobs.get(id)!.onMessage.emit({ result: { sentence: 'Done.', points: [] } });
+        await delay(0);
+      };
+      await send(cards);
+      assert.equal(jobs.size, capacity);
+      ready(a);
+      if (capacity === 2) ready(b);
+      assert.equal(running.size, capacity);
+      assert.ok(jobs.has(c));
+      assert.ok(!jobs.has(d));
+      ready(c);
+      assert.ok(!running.has(c));
+      await send([...cards, chosen]);
+      assert.ok(jobs.has(chosen));
+      assert.ok(!jobs.has(c));
+      ready(chosen);
+      assert.equal(running.size, capacity);
+      await finish(a);
+      assert.equal(starts.at(-1), chosen);
+      assert.ok(jobs.has(c));
+      ready(c);
+      await send([chosen, d]);
+      assert.ok(!jobs.has(c));
+      assert.ok(jobs.has(d));
+      ready(d);
+      assert.equal(running.size, capacity);
+      await finish(chosen);
+      assert.ok(running.has(d));
+      assert.equal(running.size, capacity);
+      assert.ok(!starts.includes(c));
+      page.disconnect();
+      assert.equal(jobs.size, 0);
+    },
+  );
+}

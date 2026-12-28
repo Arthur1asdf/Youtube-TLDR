@@ -24,6 +24,7 @@ function callHost(
   msg: object,
   signal: AbortSignal,
   track?: (tokens: Tokens | null) => void,
+  onPrepared?: (start: () => void) => void,
 ): Promise<{ error?: string; result?: Result | null; models?: string[]; limits?: Limit[] }> {
   return new Promise((resolve) => {
     let port: ReturnType<typeof browser.runtime.connectNative>;
@@ -46,6 +47,17 @@ function callHost(
       let measured = false;
       port.onMessage.addListener((packet) => {
         if (done) return;
+        if (onPrepared && packet?.prepared === true) {
+          onPrepared(() => {
+            if (done) return;
+            try {
+              port.postMessage({ action: 'start' });
+            } catch {
+              fail();
+            }
+          });
+          return;
+        }
         if (track && packet && Object.hasOwn(packet, 'tokens')) {
           measured = true;
           track(packet.tokens);
@@ -68,6 +80,8 @@ export default defineBackground(() => {
   let settings = { ...defaults },
     reason = '';
   const active = new Map<string, AbortController>();
+  const prepared = new Map<string, () => void>();
+  const generating = new Set<string>();
   const loading: State = { kind: 'loading' };
   const queued: State = { kind: 'queued' };
   let resume: ReturnType<typeof setTimeout> | undefined;
@@ -150,19 +164,47 @@ export default defineBackground(() => {
   function cancelActive() {
     for (const controller of active.values()) controller.abort();
     active.clear();
+    generating.clear();
+    prepared.clear();
   }
   function pump() {
     if (!clients.size) {
       cancelActive();
       return;
     }
-    // Only pending jobs are reprioritized on scroll. Finish work already paid for.
+    // Finish inference already underway. Drop unused captions before spending tokens.
     const waiting = jobs();
+    for (const key of prepared.keys()) {
+      if (reason || !waiting.has(key)) {
+        prepared.delete(key);
+        active.get(key)?.abort();
+      }
+    }
     if (reason) return;
     const capacity = settings.provider === 'ollama' ? 1 : 2;
-    for (const job of [...waiting.values()].sort((a, b) => a.rank - b.rank)) {
-      if (active.size >= capacity) break;
+    const ordered = [...waiting.values()].sort((a, b) => a.rank - b.rank);
+    // A click can displace a speculative fetch, never a paid model call.
+    if (active.size >= capacity && ordered.some((job) => job.rank < 0 && !active.has(job.key))) {
+      const spare = ordered.findLast((job) => job.rank >= 0 && prepared.has(job.key));
+      if (spare) {
+        prepared.delete(spare.key);
+        active.get(spare.key)?.abort();
+      }
+    }
+    for (const { key } of ordered) {
+      if (generating.size >= capacity) break;
+      const start = prepared.get(key);
+      if (!start) continue;
+      prepared.delete(key);
+      generating.add(key);
+      start();
+    }
+    for (const job of ordered) {
       if (active.has(job.key)) continue;
+      // Only helpers with the two-stage protocol can unlock the extra caption fetch.
+      // A legacy helper never sends "prepared" and stays within the original cap.
+      const extra = generating.size === capacity && job.rank < 1e6 ? 1 : 0;
+      if (active.size >= capacity + extra) break;
       const controller = new AbortController();
       active.set(job.key, controller);
       for (const [port, c] of clients) {
@@ -198,6 +240,7 @@ export default defineBackground(() => {
       const response = await callHost(
         {
           action: 'summarize',
+          prepare: true,
           id: job.id,
           language: job.language,
           provider,
@@ -205,6 +248,11 @@ export default defineBackground(() => {
         },
         AbortSignal.any([controller.signal, deadline]),
         (tokens) => track(provider, tokens),
+        (start) => {
+          if (controller.signal.aborted || generating.has(job.key)) return;
+          prepared.set(job.key, start);
+          pump();
+        },
       );
       if (controller.signal.aborted) return;
       const error = deadline.aborted ? 'timeout' : response?.error;
@@ -224,6 +272,8 @@ export default defineBackground(() => {
       );
     } finally {
       if (active.get(job.key) === controller) {
+        prepared.delete(job.key);
+        generating.delete(job.key);
         active.delete(job.key);
         pump();
       }
