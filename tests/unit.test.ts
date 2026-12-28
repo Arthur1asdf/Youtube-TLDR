@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { findVideos, isHome, ranked } from '../src/feed';
 import { defaults, keyFor, timecode, validID, validLang } from '../src/shared';
-import { parseTrack } from '../native/captions';
+import { parseTrack, captions } from '../native/captions';
 
 test('scope is only desktop Home and valid video identifiers', () => {
   assert.ok(isHome(new URL('https://www.youtube.com/?theme=dark')));
@@ -62,6 +62,38 @@ test('VTT, SRT, public caption files and sound labels', () => {
     { text: 'Hello', start: 2 },
   ]);
   assert.throws(() => parseTrack(''));
+});
+test('public transcript chooses creator over automatic captions and rejects redirects', async (t) => {
+  let seen = '';
+  t.mock.method(globalThis, 'fetch', async (u: URL, opts: RequestInit) => {
+    assert.equal(opts.redirect, 'error');
+    assert.equal(opts.credentials, 'omit');
+    if (u.pathname === '/watch') return new Response('{"INNERTUBE_API_KEY":"example"}');
+    if (u.pathname.endsWith('/player'))
+      return Response.json({
+        videoDetails: { videoId: 'aaaaaaaaaaa' },
+        captions: {
+          playerCaptionsTracklistRenderer: {
+            captionTracks: [
+              {
+                languageCode: 'en',
+                kind: 'asr',
+                baseUrl: 'https://www.youtube.com/api/timedtext?v=aaaaaaaaaaa&kind=asr',
+              },
+              {
+                languageCode: 'de',
+                baseUrl: 'https://www.youtube.com/api/timedtext?v=aaaaaaaaaaa&kind=creator',
+              },
+            ],
+          },
+        },
+      });
+    seen = u.toString();
+    return new Response('<transcript><text start="20.54" dur="1.5">Test</text></transcript>');
+  });
+  const result = await captions('aaaaaaaaaaa', 'en', new AbortController().signal);
+  assert.match(seen, /kind=creator/);
+  assert.equal(result[0]?.start, 20);
 });
 test('cache is scoped to provider, language and local model', () => {
   const k = (language: string, s = defaults) => keyFor('aaaaaaaaaaa', language, s);
