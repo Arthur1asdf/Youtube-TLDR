@@ -16,6 +16,7 @@ import {
   Clock3,
   EyeOff,
 } from 'lucide';
+import real from './real.json';
 import { cardNode, mark } from '../src/card';
 import { defaults, timecode, type Settings } from '../src/shared';
 import { panel } from '../src/panel';
@@ -135,11 +136,27 @@ function modal(html: string) {
   q('.close').onclick = () => dlg.close();
   if (!dlg.open) dlg.showModal();
 }
+function realExample() {
+  modal(
+    '<div class="detail example"><div class="word">' +
+      mark +
+      ' Actual Ollama output</div><h2>YouTube Developers Live<br>Embedded Web Player Customization</h2><div id="live"></div><p>Recorded on this Mac with ' +
+      real.model +
+      '. This older tutorial describes the player at the time of recording. Its timestamps open the original video.</p></div>',
+  );
+  const el = cardNode(real.id, { kind: 'ready', result: real.result });
+  q('#live').append(el);
+  el.shadowRoot!.querySelectorAll('a').forEach((a) => {
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+  });
+  el.shadowRoot!.querySelector('button')?.click();
+}
 function about() {
   modal(
     '<div class="detail"><div class="word">' +
       mark +
-      ' YouTube TLDR</div><h2>Try the Home feed</h2><p>This standalone preview uses fictional videos and prepared summaries.</p><p>Choose <b>Show more</b> for takeaways. Select a time to see the matching excerpt. On YouTube, the link opens the video at that moment.</p><p>Use the TLDR controls to pause cards or include Shorts. Provider and language selections only affect live inference in the extension.</p><button id="configure">Explore settings</button></div>',
+      ' YouTube TLDR</div><h2>Try the Home feed</h2><p>This standalone preview uses fictional videos and prepared summaries. The Real example button shows saved output from a public video. Only its timestamp links leave this page.</p><p>Choose <b>Show more</b> for takeaways. Select a time to see the matching excerpt. On YouTube, the link opens the video at that moment.</p><p>Use the TLDR controls to pause cards or include Shorts. Provider and language selections only affect live inference in the extension.</p><button id="configure">Explore settings</button></div>',
   );
   q('#configure').onclick = () => {
     dlg.close();
@@ -237,6 +254,11 @@ function draw() {
           window.scrollTo(0, 0);
         }),
     );
+  const example = document.createElement('button');
+  example.innerHTML = mark + 'Real example';
+  example.className = 'real';
+  example.onclick = realExample;
+  q('.filters').append(example);
   const trail = q('#trail');
   trail.replaceChildren();
   if (page !== 'Home' || query) {
@@ -342,3 +364,5 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') popover.hidden = true;
 });
 draw();
+
+if (location.hash === '#real') realExample();

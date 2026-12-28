@@ -626,3 +626,28 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+
+.filters .real {
+  margin-left: auto;
+  background: none;
+  color: var(--purple);
+  gap: 6px;
+  padding: 0 5px;
+}
+.filters .real:hover {
+  background: #f6f3ff;
+}
+.example p {
+  font-size: 13px;
+  margin-bottom: 0;
+  color: #716b83;
+}
+.example h2 {
+  line-height: 1.27;
+}
+@media (max-width: 955px) {
+  .filters .real {
+    order: -1;
+    margin-left: 0;
+  }
+}

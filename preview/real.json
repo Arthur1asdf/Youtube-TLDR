@@ -1,0 +1,29 @@
+{
+  "id": "M7lc1UVf-VE",
+  "model": "qwen3.8:27b-mlx",
+  "result": {
+    "sentence": "The presentation details iframe player customization for desktop, emphasizing security, performance, and specific parameters like autohide and enablejsapi, while advising against undocumented features to ensure stability.",
+    "points": [
+      {
+        "time": 39,
+        "text": "Customizing the iframe-embedded player is the recommended method for embedding videos on web pages."
+      },
+      {
+        "time": 585,
+        "text": "Setting controls to 2 improves performance by delaying Flash player initialization until user interaction."
+      },
+      {
+        "time": 784,
+        "text": "The enablejsapi parameter must be explicitly set to 1 to enable JavaScript API communication in iframe tags."
+      },
+      {
+        "time": 1037,
+        "text": "The origin parameter serves as a security mechanism restricting player interaction to the host web page's JavaScript."
+      },
+      {
+        "time": 1261,
+        "text": "Undocumented parameters should be avoided because they lack full support and may cease functioning unexpectedly."
+      }
+    ]
+  }
+}
