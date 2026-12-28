@@ -393,3 +393,138 @@ article {
   margin: -4px -4px;
   color: #131313;
 }
+dialog {
+  max-width: min(94vw, 540px);
+  color: #1d1928;
+  border: none;
+  border-radius: 20px;
+  padding: 0;
+  box-shadow: 0 10px 60px #100e2d30;
+}
+dialog::backdrop {
+  background: #100f1e52;
+}
+.drawer {
+  width: 362px;
+  margin: 62px 23px auto auto;
+}
+.drawer::backdrop {
+  background: #19152c20;
+}
+.close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: #fff;
+  z-index: 1;
+}
+.detail {
+  padding: 28px;
+}
+.detail p {
+  font-size: 15px;
+  line-height: 1.6;
+  color: #565362;
+}
+.detail h2 {
+  font-size: 23px;
+  letter-spacing: -0.4px;
+  line-height: 1.25;
+  margin: 14px 0;
+}
+.word,
+.detail small {
+  color: var(--purple);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+}
+.still {
+  position: relative;
+}
+.still img {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  aspect-ratio: 2.25;
+}
+.still span {
+  position: absolute;
+  bottom: 12px;
+  left: 18px;
+  color: white;
+  background: #17151bbb;
+  padding: 5px 10px;
+  font-size: 13px;
+  border-radius: 7px;
+}
+.pills {
+  display: flex;
+  gap: 9px;
+}
+.pills button,
+.detail > button,
+.empty button {
+  background: #f1eefa;
+  color: var(--purple);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 12px;
+  border-radius: 9px;
+}
+.pills .active,
+.detail > button {
+  background: var(--purple);
+  color: white;
+}
+#popover,
+#snack {
+  position: fixed;
+  border-radius: 13px;
+  z-index: 10;
+  font-size: 14px;
+}
+#popover {
+  padding: 8px;
+  background: white;
+  box-shadow: 0 6px 25px #211e3721;
+}
+#popover button {
+  gap: 12px;
+  justify-content: flex-start;
+  padding: 10px;
+  border-radius: 9px;
+  width: 100%;
+}
+#popover button:hover {
+  background: #f1f1f1;
+}
+#snack {
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  box-shadow: 0 4px 20px #17123415;
+  padding: 14px 24px;
+  background: #1e1b25;
+  color: white;
+}
+#trail:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+  font-weight: 600;
+  font-size: 20px;
+}
+.empty {
+  grid-column: 1/-1;
+  text-align: center;
+  padding: 100px 0;
+}
+.empty p {
+  color: #666;
+}
+.empty button {
+  margin: auto;
+}
