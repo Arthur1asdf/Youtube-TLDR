@@ -11,18 +11,22 @@ export default defineContentScript({
     const rows = new Map<HTMLElement, { id: string; node: HTMLElement; state: State }>();
     const states = new Map<string, State>();
     const expanded = new Set<string>();
+    const requested = new Set<string>();
+    const manual: State = { kind: 'manual' };
     const queued: State = { kind: 'queued' };
     const pending = (state: State) => state.kind === 'loading' || state.kind === 'queued';
     let pageLang = '';
     let last = '',
       status = '',
       timer = 0,
+      scrollTimer = 0,
       warning: HTMLDivElement | undefined;
     function clear() {
       rows.forEach(({ node }) => node.remove());
       rows.clear();
       states.clear();
       expanded.clear();
+      requested.clear();
       last = '';
       warning?.remove();
       warning = undefined;
@@ -34,6 +38,8 @@ export default defineContentScript({
       last = '';
     }
     function stop() {
+      clearTimeout(scrollTimer);
+      scrollTimer = 0;
       disconnect();
       clear();
     }
@@ -91,9 +97,17 @@ export default defineContentScript({
         document.querySelector('ytd-browse[page-subtype="home"]:not([hidden])') ??
         document.querySelector('ytd-rich-grid-renderer:not([hidden])');
       const cards = root ? findVideos(root, settings.shorts) : new Map();
-      const list = ranked(cards, innerHeight, innerWidth);
+      const list = ranked(cards, innerHeight, innerWidth, settings.selection);
       const visible = new Set(list.map((c) => c.id));
-      const message = JSON.stringify({ cards: list, lang, href: location.href });
+      const skipped = new Set<string>();
+      const work = [];
+      for (const { id, short, rank, manual } of list) {
+        if (requested.has(id)) work.push({ id, short, rank: -1 });
+        else if (manual) skipped.add(id);
+        else if (!scrollTimer) work.push({ id, short, rank });
+      }
+      // The worker only receives selected IDs. Titles and channels stay on the page.
+      const message = JSON.stringify({ cards: work, lang, href: location.href });
       if (message !== last) {
         port?.postMessage(JSON.parse(message));
         last = message;
@@ -118,8 +132,10 @@ export default defineContentScript({
         }
       for (const [el, { id, short }] of cards) {
         if (!visible.has(id) && !rows.has(el)) continue;
-        const state = states.get(id) || queued;
         const old = rows.get(el);
+        // Keep rendered heights stable above the viewport as the viewer scrolls.
+        const state =
+          !visible.has(id) && old ? old.state : skipped.has(id) ? manual : states.get(id) || queued;
         if (status && pending(state)) {
           old?.node.remove();
           rows.delete(el);
@@ -128,6 +144,10 @@ export default defineContentScript({
         const dark = document.documentElement.hasAttribute('dark');
         if (old?.state === state && old.node.hasAttribute('data-night') === dark) continue;
         const node = cardNode(id, state, {
+          onRequest: () => {
+            requested.add(id);
+            scan();
+          },
           onRetry: () => port?.postMessage({ retry: id }),
           expanded: expanded.has(id),
           onToggle: (open) => {
@@ -164,9 +184,19 @@ export default defineContentScript({
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['href', 'hidden', 'dark', 'lang'],
+      attributeFilter: ['href', 'hidden', 'dark', 'lang', 'title'],
     });
-    for (const event of ['resize', 'scroll', 'pageshow', 'yt-navigate-finish', 'yt-page-data-updated'])
+    ctx.addEventListener(window, 'scroll', () => {
+      if (settings.selection === 'smart' && isHome(location) && settings.enabled) {
+        clearTimeout(scrollTimer);
+        scrollTimer = window.setTimeout(() => {
+          scrollTimer = 0;
+          scan();
+        }, 180);
+      }
+      schedule();
+    });
+    for (const event of ['resize', 'pageshow', 'yt-navigate-finish', 'yt-page-data-updated'])
       ctx.addEventListener(window, event, schedule);
     ctx.addEventListener(document, 'visibilitychange', schedule);
     ctx.addEventListener(window, 'yt-navigate-start', stop);

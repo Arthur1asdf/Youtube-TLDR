@@ -111,6 +111,19 @@ a {
 .loading b svg {
   animation: pulse 1.2s ease-in-out infinite alternate;
 }
+.manual {
+  background: none;
+  margin-top: 8px;
+  padding: 0;
+  cursor: default;
+}
+.manual button {
+  background: var(--tldr-background, #f5f4fc);
+  border-radius: 16px;
+  gap: 6px;
+  padding: 6px 12px;
+  margin: 0;
+}
 @keyframes pulse {
   to {
     opacity: 0.3;

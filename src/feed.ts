@@ -1,4 +1,5 @@
-import { validID, type Card } from './shared';
+import { validID, type Card, type SelectionMode } from './shared';
+import { cardMetadata, skipReason } from './selection';
 export const isHome = (l: Pick<Location, 'hostname' | 'pathname'>) =>
   l.hostname === 'www.youtube.com' && l.pathname === '/';
 export function findVideos(root: ParentNode, shorts: boolean) {
@@ -31,8 +32,9 @@ export function ranked(
   cards: Map<HTMLElement, { id: string; short: boolean }>,
   height: number,
   width: number,
+  mode: SelectionMode = 'all',
 ) {
-  const unique = new Map<string, Card>();
+  const unique = new Map<string, Card & { manual: boolean }>();
   for (const [el, card] of cards) {
     const r = el.getBoundingClientRect();
     if (
@@ -41,14 +43,20 @@ export function ranked(
       r.right <= 0 ||
       r.left >= width ||
       r.bottom <= 0 ||
-      r.top > height + 2 * Math.min(600, Math.max(r.height, 240))
+      (mode === 'all' ? r.top > height + 2 * Math.min(600, Math.max(r.height, 240)) : r.top >= height)
     )
       continue;
     const rank =
       (r.top >= height ? 1e6 : 0) +
       (Math.max(r.top, 0) * 10000) / Math.max(1, height) +
       Math.max(0, r.left) / width;
-    if (!unique.has(card.id) || unique.get(card.id)!.rank > rank) unique.set(card.id, { ...card, rank });
+    if (unique.has(card.id) && unique.get(card.id)!.rank <= rank) continue;
+    let manual = mode === 'manual';
+    if (mode === 'smart') {
+      const { title, channel } = cardMetadata(el);
+      manual = !!skipReason(title, channel);
+    }
+    unique.set(card.id, { ...card, rank, manual });
   }
   // Send priority changes, not a new batch for every pixel of scrolling.
   return [...unique.values()]

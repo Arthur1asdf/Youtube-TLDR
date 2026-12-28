@@ -1,6 +1,8 @@
 export type Provider = 'codex' | 'claude' | 'ollama';
+export type SelectionMode = 'smart' | 'all' | 'manual';
 export interface Settings {
   enabled: boolean;
+  selection: SelectionMode;
   provider: Provider;
   language: string;
   shorts: boolean;
@@ -9,6 +11,7 @@ export interface Settings {
 }
 export const defaults: Settings = {
   enabled: false,
+  selection: 'smart',
   provider: 'codex',
   language: 'auto',
   shorts: false,
@@ -27,6 +30,7 @@ export type Result = {
 };
 export type State =
   | { kind: 'ready'; result: Result }
+  | { kind: 'manual' }
   | { kind: 'missing' }
   | { kind: 'loading' }
   | { kind: 'queued' }

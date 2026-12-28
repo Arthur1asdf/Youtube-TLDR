@@ -307,11 +307,15 @@ export default defineBackground(() => {
         const value: Settings = m.settings;
         if (
           !value ||
+          !['smart', 'manual', 'all'].includes(value.selection) ||
           !['claude', 'ollama', 'codex'].includes(value.provider) ||
           (value.language !== 'auto' && !validLang(value.language)) ||
           typeof value.model !== 'string'
         )
           return { error: 'config' };
+        // Wait for Home to re-evaluate its cards before starting work in the new mode.
+        if (value.selection !== settings.selection)
+          for (const client of clients.values()) client.cards = [];
         settings = { ...value };
         await browser.storage.local.set({ settings });
         refresh();

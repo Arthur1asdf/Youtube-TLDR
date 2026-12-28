@@ -39,10 +39,11 @@ for (const name of ['chrome-mv3', 'firefox-mv2']) {
       w.dispatchEvent(new w.PageTransitionEvent('pagehide'));
       dom.window.close();
     });
-    function add(id: string) {
+    function add(id: string, title = 'Video') {
       const el = document.createElement('ytd-rich-item-renderer');
       el.innerHTML =
         '<yt-lockup-view-model><div><a href="/watch?v=' + id + '">Video</a></div></yt-lockup-view-model>';
+      el.querySelector('a')!.textContent = title;
       el.getBoundingClientRect = () =>
         ({ top: 60, left: 12, bottom: 300, right: 302, height: 240, width: 290 }) as DOMRect;
       grid.append(el);
@@ -214,6 +215,23 @@ for (const name of ['chrome-mv3', 'firefox-mv2']) {
     assert.equal(requests.length, 2);
     const rootOf = (el: Element) => el.querySelector('[data-tldr]')?.shadowRoot;
     assert.equal(persisted.usage.codex.total.calls, 2);
+    const skipped = [
+      add('trailer0001', 'Project Sol - Launch Trailer'),
+      add('song0000001', 'Track 1 (Official Music Video)'),
+      add('scene000001', 'The Chase | Movie Clip'),
+    ];
+    const below = add('below000001');
+    const box = below.getBoundingClientRect;
+    below.getBoundingClientRect = () => ({ ...box(), top: 900, bottom: 1140 });
+    await until(() => skipped.every((el) => !!rootOf(el)?.querySelector('.manual button')));
+    assert.equal(requests.length, 2);
+    assert.ok(!rootOf(below));
+    const fleeting = add('fleeting001');
+    w.dispatchEvent(new w.Event('scroll'));
+    await delay(135);
+    fleeting.remove();
+    await delay(135);
+    assert.equal(requests.length, 2);
     // Leave a row while its two summaries are still in progress.
     const slow = [add('eeeeeeeeeee'), add('fffffffffff')];
     await until(() => held.size === 2);
@@ -296,6 +314,36 @@ for (const name of ['chrome-mv3', 'firefox-mv2']) {
       cached: 30,
     });
     assert.deepEqual(persisted.usage.codex, before.codex);
+    const manualSettings = { ...defaults, enabled: true, consent: true, selection: 'manual' };
+    await popup('save', { settings: manualSettings });
+    await until(() => !!rootOf(list)?.querySelector('.manual button'));
+    const initialRequests = requests.length;
+    const manualVideo = add('choose00001', 'A useful lesson');
+    await until(() => !!rootOf(manualVideo)?.querySelector('.manual button'));
+    assert.equal(requests.length, initialRequests);
+    rootOf(manualVideo)!.querySelector('button')!.click();
+    await until(() => !!rootOf(manualVideo)?.querySelector('.ready'));
+    assert.equal(requests.length, initialRequests + 1);
+    assert.equal(requests.at(-1).id, 'choose00001');
+    assert.equal(JSON.stringify(requests).includes('A useful lesson'), false);
+    // Start a fresh Smart view and request just the skipped trailer.
+    for (const el of Array.from(grid.children))
+      if (!skipped.includes(el as HTMLElement) && el !== below) el.remove();
+    await popup('save', { settings: { ...manualSettings, selection: 'smart' } });
+    await delay(300);
+    assert.equal(requests.length, initialRequests + 1);
+    rootOf(skipped[0]!)!.querySelector('button')!.click();
+    await until(() => !!rootOf(skipped[0]!)?.querySelector('.ready'));
+    assert.equal(requests.at(-1).id, 'trailer0001');
+    assert.equal(requests.length, initialRequests + 2);
+    await popup('save', { settings: { ...manualSettings, selection: 'all' } });
+    await until(
+      () =>
+        !!rootOf(below)?.querySelector('.ready') &&
+        skipped.every((el) => !!rootOf(el)?.querySelector('.ready')),
+    );
+    assert.equal(requests.length, initialRequests + 5);
+    assert.equal(requests.filter((r) => r.id === 'trailer0001').length, 1);
     assert.equal(
       await listeners.emit({ action: 'usage' }, { id: 'test', url: 'https://www.youtube.com/' })[0],
       undefined,

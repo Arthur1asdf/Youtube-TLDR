@@ -7,13 +7,14 @@ const arrow =
 type CardOptions = {
   onSeek?: (time: number) => void;
   onRetry?: () => void;
+  onRequest?: () => void;
   expanded?: boolean;
   onToggle?: (open: boolean) => void;
 };
 export function cardNode(
   id: string,
   state: State,
-  { onSeek, onRetry, expanded, onToggle }: CardOptions = {},
+  { onSeek, onRetry, onRequest, expanded, onToggle }: CardOptions = {},
 ) {
   const el = document.createElement('div');
   el.dataset.tldr = id;
@@ -26,9 +27,23 @@ export function cardNode(
   const section = document.createElement('section');
   section.className = state.kind;
   section.setAttribute('aria-label', 'TLDR');
+  for (const e of ['click', 'pointerdown', 'mousedown', 'keydown'])
+    section.addEventListener(e, (ev) => ev.stopPropagation());
   root.append(section);
   const brand = document.createElement('b');
   brand.innerHTML = mark + 'TLDR';
+  if (state.kind === 'manual') {
+    const request = document.createElement('button');
+    request.type = 'button';
+    request.innerHTML = mark + 'Summarize';
+    request.title = 'Generate a TLDR for this video';
+    request.onclick = (event) => {
+      event.preventDefault();
+      onRequest?.();
+    };
+    section.append(request);
+    return el;
+  }
   section.append(brand);
   const label =
     state.kind === 'ready'
@@ -118,7 +133,5 @@ export function cardNode(
     };
     section.append(takeaways, btn);
   }
-  for (const e of ['click', 'pointerdown', 'mousedown', 'keydown'])
-    section.addEventListener(e, (ev) => ev.stopPropagation());
   return el;
 }
