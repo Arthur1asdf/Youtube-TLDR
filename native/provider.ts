@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { schema } from './summarize';
 import type { Provider } from '../src/shared';
 import type { Tokens } from '../src/usage';
 import { claudeUsage, codexUsage } from './usage';
@@ -101,4 +102,112 @@ function command(
       reject(Error(failure));
     });
   });
+}
+export async function withProvider<T>(
+  name: Provider,
+  model: string,
+  signal: AbortSignal,
+  work: (ask: (input: string) => Promise<string>) => Promise<T>,
+  report: (tokens: Tokens | null) => void,
+): Promise<T> {
+  if (name === 'ollama') throw Error('model');
+  const dir = mkdtempSync(join(tmpdir(), 'youtube-tldr-'));
+  try {
+    if (name === 'claude') {
+      const status = await command(name, ['auth', 'status', '--text'], dir, '', signal).catch(() => {
+        throw Error('auth');
+      });
+      if (
+        !/Claude (?:Pro|Max|Team|Ultra|Enterprise|subscription)|claude\.ai/i.test(status) ||
+        /API key/i.test(status)
+      )
+        throw Error('auth');
+      return await work(async (input) => {
+        const result = await command(
+          'claude',
+          [
+            '--print',
+            '--safe-mode',
+            '--restricted',
+            '--no-chrome',
+            '--tools',
+            '',
+            '--strict-mcp-config',
+            '--disable-slash-commands',
+            '--no-session-persistence',
+            '--permission-mode',
+            'dontAsk',
+            '--output-format',
+            'json',
+            '--system-prompt',
+            'You are a text summarizer. Return JSON only. No tools.',
+          ],
+          dir,
+          input,
+          signal,
+          report,
+        );
+        return result;
+      });
+    }
+    const status = await command('codex', ['login', 'status'], dir, '', signal).catch(() => {
+      throw Error('auth');
+    });
+    if (!/using ChatGPT/i.test(status)) throw Error('auth');
+    const schemaPath = join(dir, 'schema.json'),
+      resultPath = join(dir, 'result.json');
+    writeFileSync(schemaPath, JSON.stringify(schema));
+    return await work(async (input) => {
+      rmSync(resultPath, { force: true });
+      await command(
+        'codex',
+        [
+          'exec',
+          '--json',
+          '--skip-git-repo-check',
+          '--ephemeral',
+          '--ignore-user-config',
+          '--no-subagents',
+          '--no-read-memories',
+          '--web-search',
+          'disabled',
+          '--sandbox',
+          'read-only',
+          '--effort',
+          'low',
+          ...[
+            'shell_tool',
+            'unified_exec',
+            'hooks',
+            'plugins',
+            'apps',
+            'js_repl',
+            'memories',
+            'tool_search',
+            'in_app_browser',
+          ].flatMap((k) => ['--disable', k]),
+          '-c',
+          'approval_policy="never"',
+          '-c',
+          'project_doc_max_bytes=0',
+          '--output-schema',
+          schemaPath,
+          '-o',
+          resultPath,
+          '-',
+        ],
+        dir,
+        input,
+        signal,
+        report,
+      );
+      try {
+        return readFileSync(resultPath, 'utf8');
+      } catch {
+        throw Error('invalid');
+      }
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
