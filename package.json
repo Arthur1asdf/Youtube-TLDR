@@ -1,0 +1,41 @@
+{
+  "name": "youtube-tldr",
+  "private": true,
+  "version": "0.1.4",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "dev": "wxt",
+    "check": "wxt prepare && tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "build": "npm run build:helper && wxt build -b chrome && wxt build -b firefox && npm run preview:build",
+    "build:helper": "node scripts/bundle.mjs",
+    "preview:build": "node scripts/preview.mjs",
+    "preview": "node scripts/serve.mjs",
+    "package": "node scripts/package.mjs",
+    "setup": "node scripts/setup.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "postinstall": "wxt prepare"
+  },
+  "devDependencies": {
+    "@fontsource-variable/roboto": "^6.0.1",
+    "@fontsource-variable/roboto-condensed": "^6.0.1",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "jsdom": "^29.1.1",
+    "lucide": "^1.96.0",
+    "pngjs": "^7.0.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "5.9",
+    "wxt": "^0.21.5"
+  },
+  "dependencies": {
+    "youtube-transcript-plus": "2.0.6"
+  }
+}
