@@ -109,12 +109,17 @@ for (const platform of ['chrome-mv3', 'firefox-mv2']) {
       record(book, 'claude', null);
       let watched: Function,
         queries = 0;
+      let savedMode: string | undefined;
       const api = {
         runtime: {
           id: 'test',
           sendMessage: async (m: any) => {
             if (m.action === 'get') return { settings: { ...defaults, enabled: true, consent: true } };
             if (m.action === 'info') return { models: [] };
+            if (m.action === 'save') {
+              savedMode = m.settings.selection;
+              return { ok: true };
+            }
             if (m.action === 'usage') return structuredClone(book);
             if (m.action === 'limits' && ++queries === 1)
               return {
@@ -169,6 +174,14 @@ for (const platform of ['chrome-mv3', 'firefox-mv2']) {
       q('#view-usage').click();
       assert.equal((q('#provider') as HTMLSelectElement).value, 'codex');
       assert.equal(q('#usage').hidden, true);
+      const mode = q('#selection') as HTMLSelectElement;
+      assert.equal(mode.value, 'smart');
+      mode.value = 'manual';
+      mode.dispatchEvent(new w.Event('change', { bubbles: true }));
+      assert.match(q('#caption').textContent!, /Click Summarize/);
+      q('#save').click();
+      await delay(10);
+      assert.equal(savedMode, 'manual');
     },
   );
 }

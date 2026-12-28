@@ -29,6 +29,11 @@ export async function panel(
   <header><span class="icon">${mark}</span><h1>YouTube TLDR</h1><button id="view-usage" aria-controls="usage"></button>${options.close ? '<button class="x" aria-label="Close settings">×</button>' : ''}</header>
   <section id="settings">
   <label class="line"><span><strong>Home summaries</strong><small id="caption">Summarize as you scroll</small></span><input type="checkbox" role="switch" id="enabled"></label>
+  <label class="field">Which videos<select id="selection" aria-describedby="caption">
+    <option value="smart">Smart · visible videos</option>
+    <option value="manual">Only videos I click</option>
+    <option value="all">All videos · include upcoming rows</option>
+  </select></label>
   <label class="line"><span>Include Shorts</span><input type="checkbox" role="switch" id="shorts"></label>
   <label class="field">Summary language<select id="lang"></select></label>
   <label class="field">AI provider<select id="provider"><option value="codex">Codex</option><option value="claude">Claude Code</option><option value="ollama">Ollama</option></select></label>
@@ -42,6 +47,7 @@ export async function panel(
  </main>`;
   const q = <T extends HTMLElement = HTMLElement>(id: string) => r.querySelector<T>('#' + id)!;
   const enabled = q<HTMLInputElement>('enabled'),
+    selection = q<HTMLSelectElement>('selection'),
     shorts = q<HTMLInputElement>('shorts'),
     provider = q<HTMLSelectElement>('provider'),
     lang = q<HTMLSelectElement>('lang'),
@@ -61,6 +67,7 @@ export async function panel(
     .sort((a, b) => a[1].localeCompare(b[1])))
     lang.add(new Option(l, v));
   enabled.checked = value.consent ? value.enabled : true;
+  selection.value = value.selection ?? 'smart';
   shorts.checked = value.shorts;
   lang.value = value.language;
   provider.value = value.provider;
@@ -71,15 +78,20 @@ export async function panel(
   if (value.model && info.models?.includes(value.model)) model.value = value.model;
   function update() {
     prefs.enabled = enabled.checked;
+    prefs.selection = selection.value as Settings['selection'];
     prefs.shorts = shorts.checked;
     prefs.language = lang.value;
     prefs.provider = provider.value as Provider;
     prefs.model = model.value;
     const local = prefs.provider === 'ollama';
     q('local').hidden = !local;
-    q('caption').textContent = enabled.checked
-      ? 'Visible videos first, then upcoming rows'
-      : 'New requests paused';
+    q('caption').textContent = !enabled.checked
+      ? 'New requests paused'
+      : {
+          smart: 'Skips trailers, music videos and movie clips',
+          manual: 'Click Summarize under a video to start',
+          all: 'Visible videos first, then upcoming rows',
+        }[prefs.selection];
     q('privacy').textContent = options.demo
       ? 'Sample feed only. Provider and language choices are saved here for preview. No AI calls are made.'
       : !prefs.enabled

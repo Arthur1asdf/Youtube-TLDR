@@ -102,7 +102,7 @@ input:checked:before {
 }
 .field {
   display: block;
-  margin-top: 15px;
+  margin-top: 11px;
   font-size: 13px;
   font-weight: 550;
 }
@@ -113,7 +113,7 @@ select {
   border-radius: 9px;
   border: 1px solid #dcdbe3;
   background: white;
-  padding: 9px 10px;
+  padding: 7px 10px;
   color: #252332;
   font:
     400 14px/1.3 system-ui,
