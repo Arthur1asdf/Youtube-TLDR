@@ -1,0 +1,123 @@
+:host {
+  color-scheme: light dark;
+}
+section {
+  font:
+    400 14px/1.45 'Roboto Variable',
+    Roboto,
+    Arial,
+    sans-serif;
+  color: var(--yt-spec-text-primary, #252432);
+  padding: 12px 14px 10px;
+  margin-top: 12px;
+  border-radius: 13px;
+  background: var(--tldr-background, #f5f4fc);
+  overflow-wrap: anywhere;
+  letter-spacing: 0;
+  text-align: start;
+  cursor: text;
+}
+b {
+  color: var(--tldr-accent, #6445cf);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: -3px;
+  font-weight: 730;
+  font-size: 12.5px;
+  line-height: 16px;
+  margin-inline-end: 8px;
+  letter-spacing: 0.2px;
+}
+button,
+a {
+  color: var(--tldr-accent, #6042c3);
+  border: 0;
+  font:
+    600 13px/1.35 'Roboto Variable',
+    Roboto,
+    Arial,
+    sans-serif;
+  cursor: pointer;
+  text-decoration: none;
+}
+button {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background: none;
+  margin: 7px 0 0;
+  padding: 2px 0;
+}
+button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+button:hover,
+a:hover {
+  text-decoration: underline;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.explanation {
+  margin-top: 9px;
+  color: var(--yt-spec-text-secondary, #50505c);
+}
+h4,
+.bottom-line strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tldr-accent, #6042c3);
+  margin: 14px 0 3px;
+}
+.bottom-line {
+  border-top: 1px solid #8762e738;
+  padding-top: 10px;
+  margin-top: 12px;
+}
+.bottom-line strong {
+  margin-top: 0;
+}
+p {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 9px;
+  margin: 10px 0;
+  align-items: baseline;
+  font-size: 13.5px;
+}
+p strong {
+  font-weight: 650;
+}
+h4 + p {
+  margin-top: 6px;
+}
+a {
+  font-variant-numeric: tabular-nums;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #8762e719;
+}
+.missing,
+.queued,
+.loading,
+.error {
+  color: var(--yt-spec-text-secondary, #666576);
+  padding-bottom: 12px;
+}
+.loading b svg {
+  animation: pulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading b svg {
+    animation: none;
+  }
+}
