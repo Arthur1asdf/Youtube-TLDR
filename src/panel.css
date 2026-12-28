@@ -1,1 +1,169 @@
-[hidden] { display: none !important; }
+:host {
+  display: block;
+  background: white;
+  color: #1e1c28;
+  color-scheme: light;
+  font:
+    14px/1.45 'Roboto Variable',
+    Roboto,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+}
+[hidden],
+#message:empty {
+  display: none !important;
+}
+main {
+  padding: 19px 21px 13px;
+}
+header,
+.line,
+footer {
+  display: flex;
+  align-items: center;
+}
+header {
+  gap: 10px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #eceaf2;
+}
+.icon {
+  background: linear-gradient(150deg, #8567f7, #5134c9);
+  color: white;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+}
+.icon svg {
+  width: 23px;
+  height: 23px;
+}
+h1 {
+  font:
+    700 18px/1.2 system-ui,
+    sans-serif;
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+small {
+  display: block;
+  color: #716d80;
+  font-size: 12px;
+  font-weight: 400;
+}
+.line {
+  justify-content: space-between;
+  padding-top: 15px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.line small {
+  margin-top: 2px;
+}
+input {
+  appearance: none;
+  width: 36px;
+  height: 21px;
+  border-radius: 12px;
+  background: #cfced6;
+  padding: 3px;
+  margin: 0;
+  cursor: pointer;
+}
+input:before {
+  content: '';
+  display: block;
+  width: 15px;
+  height: 15px;
+  background: white;
+  box-shadow: 0 1px 4px #0002;
+  border-radius: 99px;
+}
+input:checked {
+  background: #6848db;
+}
+input:checked:before {
+  translate: 15px 0;
+}
+.field {
+  display: block;
+  margin-top: 15px;
+  font-size: 13px;
+  font-weight: 550;
+}
+select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  border-radius: 9px;
+  border: 1px solid #dcdbe3;
+  background: white;
+  padding: 9px 10px;
+  color: #252332;
+  font:
+    400 14px/1.3 system-ui,
+    sans-serif;
+}
+p,
+#message {
+  font-size: 12.5px;
+  line-height: 1.45;
+  margin: 14px 0;
+  color: #6c6879;
+}
+#message {
+  background: #f2f8f6;
+  color: #11624f;
+  padding: 9px 11px;
+  border-radius: 9px;
+}
+#message.bad {
+  background: #fff1eb;
+  color: #9e391b;
+}
+button {
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+  color: #6043cb;
+  padding: 0;
+}
+button:hover {
+  text-decoration: underline;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+button.primary {
+  color: white;
+  background: #6749db;
+  border-radius: 11px;
+  width: 100%;
+  padding: 11px;
+}
+.primary:hover {
+  background: #5432c7;
+  text-decoration: none;
+}
+.x {
+  color: #656171;
+  line-height: 1;
+  font-size: 22px;
+  padding: 2px;
+}
+footer {
+  margin-top: 12px;
+  justify-content: space-between;
+}
+footer button {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px;
+  color: #5b566b;
+}
