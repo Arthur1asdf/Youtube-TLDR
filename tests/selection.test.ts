@@ -51,5 +51,8 @@ test('read the current Home title and channel without treating unrelated text as
   card.innerHTML =
     '<a id="video-title" href="/watch?v=bbbbbbbbbbb">Movie Clip Analysis</a><div id="channel-name">Film Review</div>';
   assert.deepEqual(cardMetadata(card), { title: 'Movie Clip Analysis', channel: 'Film Review' });
+  card.innerHTML =
+    '<a href="/watch?v=ccccccccccc" aria-label="Film | Official Trailer">2:03</a><a href="/@name"></a><a href="/@name">Studio</a>';
+  assert.deepEqual(cardMetadata(card), { title: 'Film | Official Trailer', channel: 'Studio' });
   dom.window.close();
 });

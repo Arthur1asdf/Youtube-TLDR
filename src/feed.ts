@@ -54,7 +54,8 @@ export function ranked(
     let manual = mode === 'manual';
     if (mode === 'smart') {
       const { title, channel } = cardMetadata(el);
-      manual = !!skipReason(title, channel);
+      // YouTube sometimes attaches the thumbnail before the heading.
+      manual = !title || /^\d+(?::\d{2}){1,2}$/.test(title) || !!skipReason(title, channel);
     }
     unique.set(card.id, { ...card, rank, manual });
   }

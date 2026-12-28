@@ -34,14 +34,15 @@ export function cardMetadata(el: HTMLElement) {
     heading?.getAttribute('title') ||
     heading?.querySelector('[title]')?.getAttribute('title') ||
     heading?.textContent?.trim() ||
-    fallback?.title ||
-    fallback?.textContent?.trim() ||
     heading?.getAttribute('aria-label') ||
+    fallback?.title ||
     fallback?.getAttribute('aria-label') ||
+    fallback?.textContent?.trim() ||
     '';
-  const channel =
-    el
-      .querySelector('ytd-channel-name a, #channel-name, a[href^="/@"], a[href^="/channel/"]')
-      ?.textContent?.trim() || '';
+  // An empty avatar link often precedes the visible channel name.
+  const links = el.querySelectorAll(
+    'ytd-channel-name a, #channel-name, a[href^="/@"], a[href^="/channel/"]',
+  );
+  const channel = Array.from(links, (link) => link.textContent?.trim()).find(Boolean) || '';
   return { title, channel };
 }

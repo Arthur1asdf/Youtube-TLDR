@@ -104,7 +104,7 @@ export default defineContentScript({
       for (const { id, short, rank, manual } of list) {
         if (requested.has(id)) work.push({ id, short, rank: -1 });
         else if (manual) skipped.add(id);
-        else if (!scrollTimer) work.push({ id, short, rank });
+        else if (!scrollTimer || states.get(id)?.kind === 'loading') work.push({ id, short, rank });
       }
       // The worker only receives selected IDs. Titles and channels stay on the page.
       const message = JSON.stringify({ cards: work, lang, href: location.href });
@@ -184,7 +184,7 @@ export default defineContentScript({
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['href', 'hidden', 'dark', 'lang', 'title'],
+      attributeFilter: ['href', 'hidden', 'dark', 'lang', 'title', 'aria-label'],
     });
     ctx.addEventListener(window, 'scroll', () => {
       if (settings.selection === 'smart' && isHome(location) && settings.enabled) {
