@@ -279,3 +279,45 @@ h3 {
 #detail {
   margin: 8px 2px 0;
 }
+#account,
+#provider-note:not(:empty) {
+  border-top: 1px solid #eceaf2;
+  margin-top: 14px;
+  padding-top: 13px;
+}
+#refresh {
+  font-size: 12.5px;
+}
+#windows {
+  margin-top: 10px;
+  font-size: 13px;
+  color: #49445b;
+}
+.limit + .limit {
+  margin-top: 11px;
+}
+.limit strong {
+  color: #5538be;
+}
+progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 5px 0;
+  background: #efecf6;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  appearance: none;
+}
+progress::-webkit-progress-bar {
+  background: #efecf6;
+}
+progress::-webkit-progress-value {
+  border-radius: 10px;
+  background: #7455df;
+}
+progress::-moz-progress-bar {
+  border-radius: 10px;
+  background: #7455df;
+}
