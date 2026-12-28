@@ -141,7 +141,7 @@ export const videos: Film[] = [
     image: 'vinyl',
     avatar: 'records',
     topic: 'Music',
-    title: 'Late Night Vinyl Sessions • Vol. 3',
+    title: 'Late Night Vinyl Sessions • DJ Mix Vol. 3',
     creator: 'After Hours',
     meta: '563K views · 6 days ago',
     duration: '58:23',

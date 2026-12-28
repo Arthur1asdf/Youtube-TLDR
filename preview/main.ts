@@ -20,6 +20,7 @@ import real from './real.json';
 import { cardNode, mark } from '../src/card';
 import { defaults, timecode, type Settings } from '../src/shared';
 import { panel } from '../src/panel';
+import { skipReason } from '../src/selection';
 import { record, type Usage } from '../src/usage';
 import { stateOf, videos, type Film } from './library';
 declare const pictures: Record<string, string>;
@@ -29,6 +30,7 @@ const q = <T extends HTMLElement = HTMLElement>(s: string) => document.querySele
 const svg =
   '<svg viewBox="0 0 36 25" width="32" height="24" aria-hidden="true"><rect x="0" y="0" rx="7" width="36" height="25" fill="#ff0033"/><path fill="#fff" d="m14.4 6.5 10 6-10 6z"/></svg>';
 const initial = { ...defaults, enabled: true, consent: true };
+const requested = new Set<string>();
 let settings: Settings = { ...initial },
   page = 'Home',
   topic = 'All',
@@ -115,6 +117,7 @@ function openSettings() {
         toast(settings.enabled ? 'Preview settings saved' : 'Summaries paused');
       }
       if (m.action === 'clear') {
+        requested.clear();
         settings = { ...initial };
         saved = [];
         hidden = [];
@@ -315,8 +318,25 @@ function draw() {
       e.stopPropagation();
       more(btn, v);
     };
-    if (settings.enabled && (!v.short || settings.shorts))
-      el.append(cardNode('sampleVideo', stateOf(v), { onSeek: (s) => show(v, s) }));
+    if (settings.enabled && (!v.short || settings.shorts)) {
+      const manual =
+        settings.selection === 'manual' ||
+        (settings.selection === 'smart' && skipReason(v.title, v.creator));
+      const sample = () => cardNode('sampleVideo', stateOf(v), { onSeek: (s) => show(v, s) });
+      if (manual && !requested.has(v.image)) {
+        const button = cardNode(
+          'sampleVideo',
+          { kind: 'manual' },
+          {
+            onRequest: () => {
+              requested.add(v.image);
+              button.replaceWith(sample());
+            },
+          },
+        );
+        el.append(button);
+      } else el.append(sample());
+    }
     grid.append(el);
   }
 }
