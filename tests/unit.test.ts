@@ -5,6 +5,7 @@ import { findVideos, isHome, ranked } from '../src/feed';
 import { defaults, SAMPLE, keyFor, timecode, validID, validLang } from '../src/shared';
 import { parseTrack, captions, videoContext } from '../native/captions';
 import { summarize } from '../native/summarize';
+import { spawnSync } from 'node:child_process';
 
 test('scope is only desktop Home and valid video identifiers', () => {
   assert.ok(isHome(new URL('https://www.youtube.com/?theme=dark')));
@@ -283,5 +284,13 @@ test('invalid or unsupported expanded text cannot masquerade as a summary', asyn
       ),
       /invalid/,
     );
+  }
+});
+test('helper rejects arbitrary operations and malformed native framing', () => {
+  for (const input of [Buffer.from([1, 32, 0, 0]), Buffer.from([2, 0, 0, 0, 123, 125])]) {
+    const r = spawnSync(process.execPath, ['build/host.cjs'], { input });
+    assert.equal(r.status, 0);
+    assert.equal(r.stdout.readUInt32LE(), r.stdout.length - 4);
+    assert.deepEqual(JSON.parse(r.stdout.subarray(4).toString()), { error: 'config' });
   }
 });
