@@ -8,6 +8,21 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 
 const controller = new AbortController();
+// Keep the prepared captions in this process. Only a start signal can unlock inference.
+let start: (() => void) | undefined;
+function waitForSlot(signal: AbortSignal) {
+  signal.throwIfAborted();
+  return new Promise<void>((resolve, reject) => {
+    const stop = () => reject(Error('offline'));
+    signal.addEventListener('abort', stop, { once: true });
+    start = () => {
+      start = undefined;
+      signal.removeEventListener('abort', stop);
+      resolve();
+    };
+    writeFrame({ prepared: true });
+  });
+}
 async function handle(m: any) {
   if (m?.action === 'info') return { models: await localModels(), version: 1 };
   if (m?.action === 'limits' && m.provider === 'codex')
@@ -38,6 +53,7 @@ async function handle(m: any) {
     }
   } else if (m.action !== 'test') throw Error('config');
   if (!cues.length) return { result: null, source };
+  if (m.action === 'summarize' && m.prepare === true) await waitForSlot(signal);
   const result = await withProvider(
     m.provider,
     m.model,
@@ -51,7 +67,7 @@ async function handle(m: any) {
   );
   return { result, source };
 }
-// One bounded request per native port. EOF cancels a job when a tab navigates away.
+// One bounded job per native port, optionally followed by a start signal.
 const usage: (Tokens | null)[] = [];
 function writeFrame(data: any, done?: () => void) {
   const b = Buffer.from(JSON.stringify(data)),
@@ -66,19 +82,25 @@ process.stdout.on('error', () => controller.abort());
 let data = Buffer.alloc(0),
   busy = false;
 process.stdin.on('data', (chunk: Buffer) => {
-  if (busy) return;
+  if (busy && !start) return;
   data = Buffer.concat([data, chunk]);
   if (data.length < 4) return;
   const len = data.readUInt32LE();
   if (len > 4096) return reply({ error: 'config' });
   if (data.length < 4 + len) return;
-  busy = true;
   let m;
   try {
     m = JSON.parse(data.subarray(4, 4 + len).toString());
   } catch {
     return reply({ error: 'config' });
   }
+  data = Buffer.alloc(0);
+  if (busy) {
+    if (m?.action !== 'start') return reply({ error: 'config' });
+    start?.();
+    return;
+  }
+  busy = true;
   handle(m)
     .then(reply)
     .catch((e) => reply({ error: Object.hasOwn(errors, e.message) ? e.message : 'offline' }));
