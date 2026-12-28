@@ -131,13 +131,36 @@ test('only caption indices are accepted as timestamp evidence', async () => {
     );
   }
 });
+test('compact caption rows keep 1,000 cues in one cloud call with exact text and indices', async () => {
+  const cues = Array.from({ length: 1000 }, (_, i) => ({
+    start: i * 2,
+    text: 'Take ' + i + ' — "bring the bike inside when it rains."',
+  }));
+  assert.ok(JSON.stringify(cues.map(({ text }, index) => ({ index, text }))).length > 64000);
+  let calls = 0;
+  const result = await summarize(cues, 'en', async (prompt) => {
+    calls++;
+    const data = prompt.split('DATA:\n')[1]!;
+    assert.ok(data.length <= 64000);
+    assert.deepEqual(
+      JSON.parse(data),
+      cues.map(({ text }, index) => [index, text]),
+    );
+    return JSON.stringify({
+      sentence: 'Keep the bike dry.',
+      points: [{ index: 999, text: 'Move inside.' }],
+    });
+  });
+  assert.equal(calls, 1);
+  assert.equal(result?.points[0]?.time, 1998);
+});
 test('long transcripts preserve the ending and source indices', async () => {
   let calls = 0;
   const many = Array.from({ length: 500 }, (_, i) => ({ start: i * 5, text: 'word '.repeat(24) }));
   const r = await summarize(many, 'en', async (s) => {
     const rows = JSON.parse(s.split('DATA:\n')[1]!);
     calls++;
-    return JSON.stringify({ sentence: 'Done.', points: [{ index: rows.at(-1).index, text: 'Ending.' }] });
+    return JSON.stringify({ sentence: 'Done.', points: [{ index: rows.at(-1)[0], text: 'Ending.' }] });
   });
   assert.ok(calls > 2);
   assert.equal(r?.points[0]?.time, 2495);

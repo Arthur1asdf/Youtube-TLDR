@@ -118,27 +118,30 @@ export async function summarize(
           count +
           ' items. Check the full list including the middle and end. Never invent missing items or reasons.'
         : '',
-      'Use the exact DATA index where each point is introduced or supported. Ground every section in these captions. Never invent timestamps, lyrics, unsupported advice or speculation. Insufficient evidence returns {"form":"recap","sentence":"","explanation":"","points":[],"bottomLine":""}.',
+      'DATA rows are [index, text] with an optional third field for a name. Copy the first number of the supporting row into each point’s index. Ground every section in these captions. Never invent timestamps, lyrics, unsupported advice or speculation. Insufficient evidence returns {"form":"recap","sentence":"","explanation":"","points":[],"bottomLine":""}.',
       'CONTEXT: ' + JSON.stringify(context),
     ].join('\n') + '\n';
 
   async function reduce(rows: Row[], depth: number): Promise<Answer> {
-    const groups: Row[][] = [[]];
+    // Serialize each cue once. Keep its original index through every reduction pass.
+    const groups: { rows: Row[]; encoded: string[] }[] = [];
     let length = 0;
     for (const row of rows) {
-      const size = JSON.stringify(row).length + 1;
-      if (size > budget) throw Error('invalid');
-      if (length + size > budget) {
-        groups.push([]);
-        length = 0;
+      const encoded = JSON.stringify(row.name ? [row.index, row.text, row.name] : [row.index, row.text]);
+      if (encoded.length + 2 > budget) throw Error('invalid');
+      if (!groups.length || length + 1 + encoded.length > budget) {
+        groups.push({ rows: [], encoded: [] });
+        length = 1;
       }
-      groups.at(-1)!.push(row);
-      length += size;
+      const group = groups.at(-1)!;
+      group.rows.push(row);
+      group.encoded.push(encoded);
+      length += 1 + encoded.length;
     }
     if (groups.length > 40 || depth > 4) throw Error('invalid');
     const evidence: Row[] = [];
-    for (const group of groups) {
-      const data = 'DATA:\n' + JSON.stringify(group);
+    for (const { rows: group, encoded } of groups) {
+      const data = 'DATA:\n[' + encoded.join(',') + ']';
       const instruction =
         groups.length > 1
           ? 'This is one excerpt. Extract all its main ideas and examples, even if the title is answered elsewhere. Preserve reasons and original indices in points. Leave explanation and bottomLine empty for this intermediate step.\n'
