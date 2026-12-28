@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { findVideos, isHome, ranked } from '../src/feed';
 import { defaults, SAMPLE, keyFor, timecode, validID, validLang } from '../src/shared';
-import { parseTrack, captions } from '../native/captions';
+import { parseTrack, captions, videoContext } from '../native/captions';
 import { summarize } from '../native/summarize';
 
 test('scope is only desktop Home and valid video identifiers', () => {
@@ -149,4 +149,139 @@ test('cache is scoped to provider, language and local model', () => {
     k('en', { ...defaults, provider: 'ollama', model: 'a' }),
     k('en', { ...defaults, provider: 'ollama', model: 'b' }),
   );
+});
+test('an eight-pick title uses all eight named reasons and their original offsets', async () => {
+  const picks = Array.from({ length: 8 }, (_, i) => ({
+    name: 'Model ' + (i + 1),
+    index: i,
+    text: 'Reason ' + (i + 1),
+  }));
+  const context = videoContext(
+    'I own 100+ gadgets. These 8 are worth it',
+    [
+      'Visit this unrelated site',
+      ...picks.map((p, i) => i + 1 + '. ' + p.name + ' - https://example.com/ad'),
+    ].join('\n'),
+  );
+  assert.deepEqual(
+    context.labels,
+    picks.map((p) => p.name),
+  );
+  let calls = 0;
+  const result = await summarize(
+    picks.map((p) => ({ start: p.index * 10 + 5, text: p.name + ' ' + p.text })),
+    'en',
+    async (prompt) => {
+      assert.match(prompt, /suggests 8 items/);
+      assert.doesNotMatch(prompt, /example\.com|unrelated/);
+      calls++;
+      return JSON.stringify({ sentence: '', points: calls === 1 ? picks.slice(0, 5) : picks });
+    },
+    context,
+  );
+  assert.equal(calls, 2);
+  assert.equal(result?.sentence, picks.map((p) => p.name).join(' · '));
+  assert.deepEqual(
+    result?.points,
+    picks.map(({ index, name, text }) => ({ time: index * 10 + 5, name, text })),
+  );
+});
+test('several supported picks can share a cue and a partial list stays partial', async () => {
+  const result = await summarize(
+    SAMPLE,
+    'en',
+    async () =>
+      JSON.stringify({
+        sentence: 'A generic lead-in.',
+        points: [
+          { index: 1, name: 'Canal', text: 'Five minutes faster.' },
+          { index: 1, name: 'Bike', text: '19 minutes each way.' },
+        ],
+      }),
+    { title: 'My 3 commute picks' },
+  );
+  assert.equal(result?.sentence, 'Canal · Bike');
+  assert.deepEqual(
+    result?.points.map((p) => p.time),
+    [45, 45],
+  );
+});
+test('a wordy teaser gets one direct rewrite, preserving source links', async () => {
+  let calls = 0;
+  const result = await summarize(SAMPLE, 'en', async () =>
+    JSON.stringify({
+      sentence:
+        ++calls === 1
+          ? 'The speaker claims cycling is faster because the canal route avoids traffic.'
+          : 'Cycling saved five minutes each way.',
+      points: [{ index: 1, name: '', text: 'The canal trail cut the trip to 19 minutes.' }],
+    }),
+  );
+  assert.equal(calls, 2);
+  assert.equal(result?.sentence, 'Cycling saved five minutes each way.');
+  assert.equal(result?.points[0]?.time, 45);
+});
+test('a talk can have named takeaways, a short answer, an explanation and a distinct conclusion', async () => {
+  const answer = {
+    form: 'insight',
+    sentence: 'Cycling beat driving by five minutes.',
+    explanation: 'The canal trail was quicker.\nThe free rack also eliminated parking fees.',
+    points: [
+      { index: 2, name: 'Parking', text: 'The garage cost $80 a month.' },
+      { index: 1, name: 'Time', text: '19 minutes by bike, 24 by car.' },
+    ],
+    bottomLine: 'Bottom line: Keep cycling and take the bus in heavy rain.',
+  };
+  const result = await summarize(SAMPLE, 'en', async () => JSON.stringify(answer));
+  assert.equal(result?.sentence, answer.sentence);
+  assert.equal(result?.explanation, answer.explanation.replace('\n', ' '));
+  assert.equal(result?.bottomLine, 'Keep cycling and take the bus in heavy rain.');
+  assert.deepEqual(
+    result?.points.map((p) => [p.name, p.time]),
+    [
+      ['Time', 45],
+      ['Parking', 86],
+    ],
+  );
+});
+test('clips and lists skip conclusions, and repeated paragraphs are omitted', async () => {
+  const sentence = 'Cycling is faster.';
+  const generate = (form: string, explanation: string, bottomLine: string) =>
+    summarize(SAMPLE, 'en', async () =>
+      JSON.stringify({
+        form,
+        sentence,
+        explanation,
+        bottomLine,
+        points: [{ index: 1, name: 'Canal trail', text: 'Five minutes saved.' }],
+      }),
+    );
+  const clip = await generate('recap', 'The quicker route runs along the canal.', 'Always cycle.');
+  assert.ok(clip?.explanation);
+  assert.equal(clip?.bottomLine, undefined);
+  const list = await generate('list', 'The route avoids the garage.', 'Take the bus.');
+  assert.equal(list?.sentence, 'Canal trail');
+  assert.equal(list?.bottomLine, undefined);
+  const duplicate = await generate('insight', 'Cycling is faster!', 'Five minutes saved');
+  assert.equal(duplicate?.explanation, undefined);
+  assert.equal(duplicate?.bottomLine, undefined);
+});
+test('invalid or unsupported expanded text cannot masquerade as a summary', async () => {
+  for (const fields of [
+    { explanation: 12 },
+    { bottomLine: 'x'.repeat(351) },
+    { explanation: 'No evidence', sentence: '', points: [] },
+  ]) {
+    await assert.rejects(
+      summarize(SAMPLE, 'en', async () =>
+        JSON.stringify({
+          form: 'insight',
+          sentence: 'Cycling is faster.',
+          points: [{ index: 1, text: '19 minutes.' }],
+          ...fields,
+        }),
+      ),
+      /invalid/,
+    );
+  }
 });
