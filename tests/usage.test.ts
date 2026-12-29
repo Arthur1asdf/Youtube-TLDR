@@ -215,6 +215,7 @@ test('native helper sends counts for every attempt before the final answer, even
         check.match(rules, /untrusted data/);
         check.doesNotMatch(rules, /canal|bike/);
         check.ok(args.includes('--ignore-user-config') && args.includes('--ephemeral'));
+        check.ok(!args.includes('--model'));
         check.equal(args[args.indexOf('--sandbox')+1], 'read-only');
         check.equal(args[args.indexOf('--web-search')+1], 'disabled');
         fs.writeFileSync(args[args.indexOf('-o')+1],result);

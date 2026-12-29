@@ -5,6 +5,7 @@ import { findVideos, isHome, ranked } from '../src/feed';
 import { defaults, SAMPLE, keyFor, timecode, validID, validLang } from '../src/shared';
 import { parseTrack, captions, videoContext } from '../native/captions';
 import { captionBudget, summarize } from '../native/summarize';
+import { codexModel } from '../native/provider';
 import { spawnSync } from 'node:child_process';
 
 test('scope is only desktop Home and valid video identifiers', () => {
@@ -193,6 +194,16 @@ test('Codex keeps long interviews together and bounds multibyte caption requests
   assert.equal(await run(text, captionBudget('codex')), 1);
   assert.equal(await run('字幕'.repeat(30), captionBudget('codex')), 3);
   assert.equal(captionBudget('ollama'), 16000);
+});
+test('adaptive Codex only selects Luna for short, low-volume captions', () => {
+  assert.equal(codexModel(SAMPLE, 'adaptive'), 'gpt-6-luna');
+  for (const mode of [undefined, 'default', '--model', 'other']) {
+    assert.equal(codexModel(SAMPLE, mode), '');
+  }
+  assert.equal(codexModel([], 'adaptive'), '');
+  assert.equal(codexModel([...SAMPLE, { start: 301, text: 'Outro' }], 'adaptive'), '');
+  assert.equal(codexModel([{ start: 300, text: 'x'.repeat(8000) }], 'adaptive'), 'gpt-6-luna');
+  assert.equal(codexModel([...SAMPLE, { start: 290, text: 'x'.repeat(8000) }], 'adaptive'), '');
 });
 test('cache is scoped to provider, language and local model', () => {
   const k = (language: string, s = defaults) => keyFor('aaaaaaaaaaa', language, s);

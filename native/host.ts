@@ -1,6 +1,6 @@
 import { SAMPLE, validID, validLang, errors } from '../src/shared';
 import { readVideo, parseTrack, type Context } from './captions';
-import { withProvider, localModels, readLimits } from './provider';
+import { withProvider, localModels, readLimits, codexModel } from './provider';
 import type { Tokens } from '../src/usage';
 import { captionBudget, summarize } from './summarize';
 import { readFileSync, statSync } from 'node:fs';
@@ -24,7 +24,7 @@ function waitForSlot(signal: AbortSignal) {
   });
 }
 async function handle(m: any) {
-  if (m?.action === 'info') return { models: await localModels(), version: 1 };
+  if (m?.action === 'info') return { models: await localModels(), version: 1, adaptive: true };
   if (m?.action === 'limits' && m.provider === 'codex')
     return { limits: await readLimits(controller.signal) };
   if (
@@ -56,7 +56,7 @@ async function handle(m: any) {
   if (m.action === 'summarize' && m.prepare === true) await waitForSlot(signal);
   const result = await withProvider(
     m.provider,
-    m.model,
+    m.provider === 'codex' ? codexModel(cues, m.codexMode) : m.model,
     signal,
     (ask) => summarize(cues, m.language, ask, context, captionBudget(m.provider)),
     (tokens) => {

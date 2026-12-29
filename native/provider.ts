@@ -4,11 +4,22 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { schema } from './summarize';
-import type { Provider } from '../src/shared';
+import type { Cue, Provider } from '../src/shared';
 import type { Tokens, Limit } from '../src/usage';
 import { claudeUsage, codexUsage, codexLimits, ollamaUsage } from './usage';
 import { version } from '../package.json';
 const ollama = 'http://127.0.0.1:11434/api/';
+// Use a fast model only for short, sparse transcripts. Never let page or popup
+// text supply arbitrary arguments to the CLI. An empty model keeps its default.
+export function codexModel(cues: Cue[], mode: unknown) {
+  if (mode !== 'adaptive' || !cues.length || cues.at(-1)!.start > 300) return '';
+  let chars = 0;
+  for (const cue of cues) {
+    chars += cue.text.length;
+    if (chars > 8000) return '';
+  }
+  return 'gpt-6-luna';
+}
 export async function localModels() {
   try {
     const r = await fetch(ollama + 'tags', { redirect: 'error', signal: AbortSignal.timeout(4000) });
@@ -158,6 +169,14 @@ function command(
         }
       } else if (code === 0) return resolve(out.trim() || (input ? '' : err.trim()));
       const msg = err + ' ' + out;
+      if (
+        name === 'codex' &&
+        args.includes('--model') &&
+        /model.{0,80}(?:not (?:supported|available|found)|does not exist|unsupported)|unsupported model|model_not_found/i.test(
+          msg,
+        )
+      )
+        return reject(Error('codexModel'));
       const failure = /unexpected argument|unknown (flag|feature|option)|unrecognized/i.test(msg)
         ? 'version'
         : /quota|usage limit|out of credits|rate limit|429/i.test(msg)
@@ -263,6 +282,7 @@ export async function withProvider<T>(
         'codex',
         [
           'exec',
+          ...(model ? ['--model', model] : []),
           '--json',
           '--skip-git-repo-check',
           '--ephemeral',

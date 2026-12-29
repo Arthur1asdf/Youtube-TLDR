@@ -71,6 +71,7 @@ export const errors: Record<string, string> = {
   offline: 'Your provider is unavailable. Check the app and connection, then retry.',
   version: 'This CLI needs an update for isolated summarization. Update it and retry.',
   model: 'Start Ollama and choose a downloaded local model in settings.',
+  codexModel: 'GPT-6 Luna is unavailable. Choose Codex default in settings and retry.',
   invalid: 'The AI returned an unusable summary. Retry or choose another model.',
   timeout: 'Summarization timed out. Retry or try a smaller local model.',
   throttle: 'YouTube has limited caption requests. Allow time before resuming.',

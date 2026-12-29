@@ -24,6 +24,7 @@ test(
     fs.writeFileSync(require('node:path').join(__dirname,'started'),'yes');
     if(process.argv[2]==='login') console.log('Logged in using ChatGPT');
     else {
+      require('node:assert/strict').equal(process.argv[process.argv.indexOf('--model') + 1], 'gpt-6-luna');
       const answer={sentence:'The canal saved eleven minutes.',points:[{index:0,text:'Bike commute.'}]};
       fs.writeFileSync(process.argv[process.argv.indexOf('-o')+1], JSON.stringify(answer));
       console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:80,output_tokens:25}}));
@@ -47,8 +48,9 @@ test(
       action: 'summarize',
       id: 'aaaaaaaaaaa',
       language: 'en',
-      model: '',
+      model: 'unrelated-local-model',
       provider: 'codex',
+      codexMode: 'adaptive',
       progress: true,
       prepare: true,
     });
