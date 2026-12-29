@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { skipReason, cardMetadata } from '../src/selection';
+import { findVideos } from '../src/feed';
 
 test('entertainment is opt-in, while commentary stays automatic', () => {
   for (const title of [
@@ -54,5 +55,28 @@ test('read the current Home title and channel without treating unrelated text as
   card.innerHTML =
     '<a href="/watch?v=ccccccccccc" aria-label="Film | Official Trailer">2:03</a><a href="/@name"></a><a href="/@name">Studio</a>';
   assert.deepEqual(cardMetadata(card), { title: 'Film | Official Trailer', channel: 'Studio' });
+  dom.window.close();
+});
+
+test('refreshing the card cache replaces removed videos without retaining stale cards', () => {
+  const dom = new JSDOM(
+    '<section><ytd-rich-item-renderer><a href="/watch?v=aaaaaaaaaaa">A</a></ytd-rich-item-renderer><ytd-rich-item-renderer><a href="/watch?v=bbbbbbbbbbb">B</a></ytd-rich-item-renderer></section>',
+  );
+  const root = dom.window.document.querySelector('section')!;
+  const cache = new Map<HTMLElement, { id: string; short: boolean }>();
+  findVideos(root, false, cache);
+  assert.deepEqual(
+    [...cache.values()].map((card) => card.id),
+    ['aaaaaaaaaaa', 'bbbbbbbbbbb'],
+  );
+  root.firstElementChild!.remove();
+  const added = dom.window.document.createElement('ytd-rich-item-renderer');
+  added.innerHTML = '<a href="/watch?v=ccccccccccc">C</a>';
+  root.append(added);
+  findVideos(root, false, cache);
+  assert.deepEqual(
+    [...cache.values()].map((card) => card.id),
+    ['bbbbbbbbbbb', 'ccccccccccc'],
+  );
   dom.window.close();
 });

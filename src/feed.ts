@@ -2,8 +2,9 @@ import { validID, type Card, type SelectionMode } from './shared';
 import { cardMetadata, skipReason } from './selection';
 export const isHome = (l: Pick<Location, 'hostname' | 'pathname'>) =>
   l.hostname === 'www.youtube.com' && l.pathname === '/';
-export function findVideos(root: ParentNode, shorts: boolean) {
-  const cards = new Map<HTMLElement, { id: string; short: boolean }>();
+export type VideoCards = Map<HTMLElement, { id: string; short: boolean }>;
+export function findVideos(root: ParentNode, shorts: boolean, cards: VideoCards = new Map()) {
+  cards.clear();
   const selector =
     'ytd-rich-item-renderer, ytd-rich-grid-media, ytd-grid-video-renderer, ytm-shorts-lockup-view-model-v2, yt-lockup-view-model, .yt-lockup-view-model, ytd-reel-item-renderer';
   for (const el of root.querySelectorAll<HTMLElement>(selector)) {

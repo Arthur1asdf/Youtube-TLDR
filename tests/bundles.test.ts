@@ -181,6 +181,23 @@ for (const name of ['chrome-mv3', 'firefox-mv2']) {
     assert.ok(summary()?.querySelector('section')?.textContent?.includes('<b>escaped</b>'));
     assert.equal(grid.querySelectorAll('[data-tldr]').length, 3);
     assert.equal(first.querySelector('[data-tldr]')?.parentElement?.tagName, 'YT-LOCKUP-VIEW-MODEL');
+    // Viewport changes should only re-rank known cards until YouTube changes them.
+    const home = grid.parentElement!;
+    const query = home.querySelectorAll.bind(home);
+    let discoveries = 0;
+    home.querySelectorAll = ((selector: string) => {
+      if (selector.includes('ytd-rich-item-renderer')) discoveries++;
+      return query(selector);
+    }) as typeof home.querySelectorAll;
+    w.dispatchEvent(new w.Event('scroll'));
+    await delay(260);
+    assert.equal(discoveries, 0);
+    first.setAttribute('aria-hidden', 'true');
+    await until(() => !summary());
+    first.removeAttribute('aria-hidden');
+    await until(() => !!summary()?.querySelector('button'));
+    assert.ok(discoveries >= 2);
+    assert.equal(requests.length, 2);
     assert.ok(
       grid.lastElementChild
         ?.querySelector('[data-tldr]')

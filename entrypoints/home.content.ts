@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { findVideos, isHome, ranked } from '../src/feed';
+import { findVideos, isHome, ranked, type VideoCards } from '../src/feed';
 import { cardNode } from '../src/card';
 import { defaults, type Settings, type State } from '../src/shared';
 export default defineContentScript({
@@ -12,6 +12,9 @@ export default defineContentScript({
     const states = new Map<string, State>();
     const expanded = new Set<string>();
     const requested = new Set<string>();
+    const cards: VideoCards = new Map();
+    let cardsRoot: ParentNode | null = null;
+    let cardsDirty = true;
     const manual: State = { kind: 'manual' };
     const queued: State = { kind: 'queued' };
     const pending = (state: State) => state.kind === 'loading' || state.kind === 'queued';
@@ -27,6 +30,9 @@ export default defineContentScript({
       states.clear();
       expanded.clear();
       requested.clear();
+      cards.clear();
+      cardsRoot = null;
+      cardsDirty = true;
       last = '';
       warning?.remove();
       warning = undefined;
@@ -96,7 +102,16 @@ export default defineContentScript({
       const root =
         document.querySelector('ytd-browse[page-subtype="home"]:not([hidden])') ??
         document.querySelector('ytd-rich-grid-renderer:not([hidden])');
-      const cards = root ? findVideos(root, settings.shorts) : new Map();
+      if (root !== cardsRoot) {
+        cardsRoot = root;
+        cardsDirty = true;
+      }
+      if (root && cardsDirty) {
+        findVideos(root, settings.shorts, cards);
+        cardsDirty = false;
+      } else if (!root) {
+        cards.clear();
+      }
       const list = ranked(cards, innerHeight, innerWidth, settings.selection);
       const visible = new Set(list.map((c) => c.id));
       const skipped = new Set<string>();
@@ -177,14 +192,22 @@ export default defineContentScript({
       const retained = new Set([...rows.values()].map((row) => row.id));
       for (const id of states.keys()) if (!retained.has(id)) states.delete(id);
     }
-    const observer = new MutationObserver(() => {
+    const observer = new MutationObserver((mutations) => {
+      // Changes to the TLDR rows affect visibility, but not which videos exist.
+      // Rediscover cards only for external DOM updates or a new Home root.
+      cardsDirty ||= mutations.some((mutation) => {
+        if (mutation.type !== 'childList') return true;
+        return [...mutation.addedNodes, ...mutation.removedNodes].some(
+          (node) => !(node instanceof Element && node.hasAttribute('data-tldr')),
+        );
+      });
       if (typeof document !== 'undefined' && (port || isHome(location))) schedule();
     });
     observer.observe(document.documentElement, {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['href', 'hidden', 'dark', 'lang', 'title', 'aria-label'],
+      attributeFilter: ['href', 'hidden', 'aria-hidden', 'dark', 'lang', 'title', 'aria-label'],
     });
     ctx.addEventListener(window, 'scroll', () => {
       if (settings.selection === 'smart' && isHome(location) && settings.enabled) {
