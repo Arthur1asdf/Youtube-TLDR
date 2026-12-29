@@ -197,6 +197,8 @@ test('Codex keeps long interviews together and bounds multibyte caption requests
 });
 test('adaptive Codex only selects Luna for short, low-volume captions', () => {
   assert.equal(codexModel(SAMPLE, 'adaptive'), 'gpt-6-luna');
+  assert.equal(codexModel(SAMPLE, 'adaptive', { title: 'These 8 are worth it' }), '');
+  assert.equal(codexModel(SAMPLE, 'adaptive', { labels: ['A', 'B', 'C'] }), '');
   for (const mode of [undefined, 'default', '--model', 'other']) {
     assert.equal(codexModel(SAMPLE, mode), '');
   }

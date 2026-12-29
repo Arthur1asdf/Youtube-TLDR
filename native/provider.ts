@@ -3,7 +3,8 @@ import { createInterface } from 'node:readline';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { schema } from './summarize';
+import { listCount, schema } from './summarize';
+import type { Context } from './captions';
 import type { Cue, Provider } from '../src/shared';
 import type { Tokens, Limit } from '../src/usage';
 import { claudeUsage, codexUsage, codexLimits, ollamaUsage } from './usage';
@@ -11,8 +12,10 @@ import { version } from '../package.json';
 const ollama = 'http://127.0.0.1:11434/api/';
 // Use a fast model only for short, sparse transcripts. Never let page or popup
 // text supply arbitrary arguments to the CLI. An empty model keeps its default.
-export function codexModel(cues: Cue[], mode: unknown) {
+export function codexModel(cues: Cue[], mode: unknown, context: Context = {}) {
   if (mode !== 'adaptive' || !cues.length || cues.at(-1)!.start > 300) return '';
+  // Lists can be short but need precise product names and a reason for every item.
+  if (listCount(context.title) || (context.labels?.length ?? 0) >= 3) return '';
   let chars = 0;
   for (const cue of cues) {
     chars += cue.text.length;

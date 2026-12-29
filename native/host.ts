@@ -56,7 +56,7 @@ async function handle(m: any) {
   if (m.action === 'summarize' && m.prepare === true) await waitForSlot(signal);
   const result = await withProvider(
     m.provider,
-    m.provider === 'codex' ? codexModel(cues, m.codexMode) : m.model,
+    m.provider === 'codex' ? codexModel(cues, m.codexMode, context) : m.model,
     signal,
     (ask) => summarize(cues, m.language, ask, context, captionBudget(m.provider)),
     (tokens) => {

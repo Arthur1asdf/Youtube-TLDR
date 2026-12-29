@@ -86,7 +86,7 @@ function check(raw: string, rows: Row[]): Answer {
   }
 }
 
-function listCount(title = '') {
+export function listCount(title = '') {
   const m =
     title.match(/\b(?:these|top|my|the best|here are|my favorite)\s+(\d{1,3})\b(?![+%])/i) ??
     title.match(
