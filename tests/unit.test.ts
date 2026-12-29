@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { findVideos, isHome, ranked } from '../src/feed';
 import { defaults, SAMPLE, keyFor, timecode, validID, validLang } from '../src/shared';
 import { parseTrack, captions, videoContext } from '../native/captions';
-import { summarize } from '../native/summarize';
+import { captionBudget, summarize } from '../native/summarize';
 import { spawnSync } from 'node:child_process';
 
 test('scope is only desktop Home and valid video identifiers', () => {
@@ -164,6 +164,35 @@ test('long transcripts preserve the ending and source indices', async () => {
   });
   assert.ok(calls > 2);
   assert.equal(r?.points[0]?.time, 2495);
+});
+test('Codex keeps long interviews together and bounds multibyte caption requests', async () => {
+  async function run(text: string, budget: number) {
+    const cues = Array.from({ length: 900 }, (_, i) => ({ start: i * 3, text }));
+    let calls = 0;
+    const result = await summarize(
+      cues,
+      'en',
+      async (prompt) => {
+        const data = prompt.split('DATA:\n')[1]!;
+        assert.ok(Buffer.byteLength(data) <= budget);
+        const rows = JSON.parse(data);
+        calls++;
+        return JSON.stringify({
+          sentence: 'Done.',
+          points: [{ index: rows.at(-1)[0], text: 'Ending.' }],
+        });
+      },
+      {},
+      budget,
+    );
+    assert.equal(result?.points[0]?.time, 2697);
+    return calls;
+  }
+  const text = 'The canal took less time even with the extra turn by the station. The road was busy.';
+  assert.equal(await run(text, captionBudget('claude')), 3);
+  assert.equal(await run(text, captionBudget('codex')), 1);
+  assert.equal(await run('字幕'.repeat(30), captionBudget('codex')), 3);
+  assert.equal(captionBudget('ollama'), 16000);
 });
 test('cache is scoped to provider, language and local model', () => {
   const k = (language: string, s = defaults) => keyFor('aaaaaaaaaaa', language, s);

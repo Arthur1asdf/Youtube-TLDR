@@ -1,5 +1,9 @@
-import type { Cue, Result } from '../src/shared';
+import type { Cue, Provider, Result } from '../src/shared';
 import type { Context } from './captions';
+// Keep most long interviews in one Codex call so the title and every cue remain
+// together. The other providers keep their previous context limits.
+export const captionBudget = (provider: Provider) =>
+  provider === 'codex' ? 128000 : provider === 'ollama' ? 16000 : 64000;
 type Row = { index: number; name?: string; text: string };
 const forms = ['insight', 'recap', 'list'] as const;
 type Answer = Omit<Result, 'points'> & { form: (typeof forms)[number]; points: Row[] };
@@ -128,15 +132,17 @@ export async function summarize(
     let length = 0;
     for (const row of rows) {
       const encoded = JSON.stringify(row.name ? [row.index, row.text, row.name] : [row.index, row.text]);
-      if (encoded.length + 2 > budget) throw Error('invalid');
-      if (!groups.length || length + 1 + encoded.length > budget) {
+      // The larger Codex window is bounded in bytes even for multibyte scripts.
+      const size = budget > 64000 ? Buffer.byteLength(encoded) : encoded.length;
+      if (size + 2 > budget) throw Error('invalid');
+      if (!groups.length || length + 1 + size > budget) {
         groups.push({ rows: [], encoded: [] });
         length = 1;
       }
       const group = groups.at(-1)!;
       group.rows.push(row);
       group.encoded.push(encoded);
-      length += 1 + encoded.length;
+      length += 1 + size;
     }
     if (groups.length > 40 || depth > 4) throw Error('invalid');
     const evidence: Row[] = [];

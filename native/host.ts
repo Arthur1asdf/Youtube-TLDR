@@ -2,7 +2,7 @@ import { SAMPLE, validID, validLang, errors } from '../src/shared';
 import { readVideo, parseTrack, type Context } from './captions';
 import { withProvider, localModels, readLimits } from './provider';
 import type { Tokens } from '../src/usage';
-import { summarize } from './summarize';
+import { captionBudget, summarize } from './summarize';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
@@ -58,7 +58,7 @@ async function handle(m: any) {
     m.provider,
     m.model,
     signal,
-    (ask) => summarize(cues, m.language, ask, context, m.provider === 'ollama' ? 16000 : 64000),
+    (ask) => summarize(cues, m.language, ask, context, captionBudget(m.provider)),
     (tokens) => {
       // Emit completed calls immediately so later retries or cancellation can't lose them.
       if (m.progress === true) writeFrame({ tokens });
