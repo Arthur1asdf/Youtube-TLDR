@@ -273,6 +273,8 @@ export async function withProvider<T>(
           'disabled',
           '--sandbox',
           'read-only',
+          '--verbosity',
+          'low',
           '--effort',
           'low',
           ...[
