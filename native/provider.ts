@@ -15,7 +15,7 @@ const ollama = 'http://127.0.0.1:11434/api/';
 export function codexModel(cues: Cue[], mode: unknown, context: Context = {}) {
   if (mode !== 'adaptive' || !cues.length || cues.at(-1)!.start > 300) return '';
   // Lists can be short but need precise product names and a reason for every item.
-  if (listCount(context.title) || (context.labels?.length ?? 0) >= 3) return '';
+  if (listCount(context.title) || (context.labels?.length ?? 0) >= 6) return '';
   let chars = 0;
   for (const cue of cues) {
     chars += cue.text.length;
