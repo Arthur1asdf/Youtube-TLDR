@@ -206,6 +206,17 @@ test('native helper sends counts for every attempt before the final answer, even
       const result = retry ? JSON.stringify({sentence:'The bike saved time.',points:[{index:1,text:'Five minutes faster.'}]}) : 'bad answer';
       const usage = {input_tokens: 23,output_tokens:9};
       if(args.includes('--json')) {
+        const check = require('node:assert/strict');
+        const path = require('node:path');
+        const config = args.find(a => a.startsWith('model_instructions_file='));
+        const file = JSON.parse(config.slice(config.indexOf('=') + 1));
+        check.equal(path.dirname(file), path.dirname(args[args.indexOf('-o') + 1]));
+        const rules = fs.readFileSync(file,'utf8');
+        check.match(rules, /untrusted data/);
+        check.doesNotMatch(rules, /canal|bike/);
+        check.ok(args.includes('--ignore-user-config') && args.includes('--ephemeral'));
+        check.equal(args[args.indexOf('--sandbox')+1], 'read-only');
+        check.equal(args[args.indexOf('--web-search')+1], 'disabled');
         fs.writeFileSync(args[args.indexOf('-o')+1],result);
         console.log(JSON.stringify({type:'turn.completed',usage}));
       } else if(args[args.indexOf('--output-format')+1]==='json'){
