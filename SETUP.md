@@ -50,6 +50,16 @@ Use desktop Firefox 140 or newer. Both options require the local helper from ste
 - **Caption requests limited** — Pause and wait. Respect access restrictions. Choose Save and resume after the limit clears. Never retry repeatedly.
 - **Slow results** — The queue runs up to two videos at a time with Codex or Claude Code, and one with Ollama. Use Retry on a failed card to request it again. Lengthy transcripts may require several model calls. Background tabs suspend work.
 
+## Sign a Firefox release as the maintainer
+
+Only the maintainer needs a Mozilla developer account. People installing the signed file can skip this section.
+
+1. For each new release, increment the version in `package.json` and the lockfile. Keep the Firefox ID `youtube-tldr@local.extension` so the native helper still recognizes the extension.
+2. From a clean checkout run `npm ci`, `npm run build`, `npm test` and `npm run package`. Keep `dist/TLDR-Firefox.zip` and `dist/Source.zip` together from that build. The first file is the unsigned browser package.
+3. Open [My Add-ons](https://addons.mozilla.org/en-US/developers/addons), select YouTube TLDR and upload a new version. Choose **On your own** for [unlisted signing](https://extensionworkshop.com/documentation/publish/submitting-an-add-on/#self-distribution). Upload `TLDR-Firefox.zip`, review validation results and select desktop Firefox only. The helper requires a desktop OS.
+4. Answer **Yes** to the source question because WXT bundles the code. Upload `Source.zip`. Include the tested OS, Node and npm versions in reviewer notes. To reproduce the browser files, extract the source, run `npm ci` and `npm run build`, then compare `.output/firefox-mv2/` with the browser ZIP.
+5. After Mozilla signs the version, open **Manage Status & Versions**, select the version and save the signed `.xpi` outside `dist/`. Test it with the matching helper using the [Firefox steps](#firefox). Keep the signed file alongside the matching helper release.
+
 ## Uninstall
 
 Remove the extension through the browser’s extension manager. Run `node scripts/setup.mjs --uninstall` to remove both helper registrations and helper files. Add `--browser=chrome` or `--browser=firefox` to unregister only one. The installer leaves your local subtitle files and provider installations alone.
