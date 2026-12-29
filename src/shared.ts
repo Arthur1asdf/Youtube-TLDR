@@ -4,6 +4,7 @@ export interface Settings {
   enabled: boolean;
   selection: SelectionMode;
   provider: Provider;
+  codexMode: 'default' | 'adaptive';
   language: string;
   shorts: boolean;
   model: string;
@@ -13,6 +14,7 @@ export const defaults: Settings = {
   enabled: false,
   selection: 'smart',
   provider: 'codex',
+  codexMode: 'default',
   language: 'auto',
   shorts: false,
   model: '',
@@ -44,8 +46,16 @@ export const timecode = (s: number) =>
     .map((p, i) => (i ? String(p).padStart(2, '0') : String(p)))
     .join(':');
 export const cacheVersion = 'summary:5';
-export const keyFor = (id: string, lang: string, p: Settings) =>
-  [cacheVersion, p.provider, p.provider === 'ollama' ? p.model : '', lang, id].join('/');
+export const keyFor = (id: string, lang: string, p: Settings) => {
+  // Preserve existing default-mode hits. A different policy may select a different model.
+  const model =
+    p.provider === 'ollama'
+      ? p.model
+      : p.provider === 'codex' && p.codexMode === 'adaptive'
+        ? 'adaptive'
+        : '';
+  return [cacheVersion, p.provider, model, lang, id].join('/');
+};
 export const SAMPLE: Cue[] = [
   {
     start: 0,

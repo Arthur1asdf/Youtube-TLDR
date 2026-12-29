@@ -244,6 +244,7 @@ export default defineBackground(() => {
           id: job.id,
           language: job.language,
           provider,
+          codexMode: settings.codexMode,
           model: settings.model,
         },
         AbortSignal.any([controller.signal, deadline]),
@@ -257,7 +258,10 @@ export default defineBackground(() => {
       if (controller.signal.aborted) return;
       const error = deadline.aborted ? 'timeout' : response?.error;
       if (error === 'throttle') return pause(error, 5 * 60e3);
-      if (error && ['host', 'auth', 'limited', 'version', 'model', 'config'].includes(error))
+      if (
+        error &&
+        ['host', 'auth', 'limited', 'version', 'model', 'codexModel', 'config'].includes(error)
+      )
         return pause(error);
       offlineFailures = error === 'offline' ? offlineFailures + 1 : 0;
       if (error || response?.result === undefined) {
@@ -349,7 +353,13 @@ export default defineBackground(() => {
       case 'test':
         if (!['codex', 'claude', 'ollama'].includes(m.provider)) return { error: 'config' };
         return callHost(
-          { action: 'test', provider: m.provider, language: 'en', model: m.model },
+          {
+            action: 'test',
+            provider: m.provider,
+            language: 'en',
+            model: m.model,
+            codexMode: m.codexMode,
+          },
           AbortSignal.timeout(205000),
           (tokens) => track(m.provider, tokens),
         );
@@ -359,6 +369,7 @@ export default defineBackground(() => {
           !value ||
           !['smart', 'manual', 'all'].includes(value.selection) ||
           !['claude', 'ollama', 'codex'].includes(value.provider) ||
+          !['adaptive', 'default'].includes(value.codexMode) ||
           (value.language !== 'auto' && !validLang(value.language)) ||
           typeof value.model !== 'string'
         )

@@ -331,7 +331,17 @@ for (const name of ['chrome-mv3', 'firefox-mv2']) {
       cached: 30,
     });
     assert.deepEqual(persisted.usage.codex, before.codex);
-    const manualSettings = { ...defaults, enabled: true, consent: true, selection: 'manual' };
+    const manualSettings = {
+      ...defaults,
+      enabled: true,
+      consent: true,
+      selection: 'manual',
+      codexMode: 'adaptive',
+    };
+    assert.equal(
+      (await popup('save', { settings: { ...manualSettings, codexMode: 'unknown' } })).error,
+      'config',
+    );
     await popup('save', { settings: manualSettings });
     await until(() => !!rootOf(list)?.querySelector('.manual button'));
     const initialRequests = requests.length;
@@ -342,6 +352,7 @@ for (const name of ['chrome-mv3', 'firefox-mv2']) {
     await until(() => !!rootOf(manualVideo)?.querySelector('.ready'));
     assert.equal(requests.length, initialRequests + 1);
     assert.equal(requests.at(-1).id, 'choose00001');
+    assert.equal(requests.at(-1).codexMode, 'adaptive');
     assert.equal(JSON.stringify(requests).includes('A useful lesson'), false);
     // Start a fresh Smart view and request just the skipped trailer.
     for (const el of Array.from(grid.children))

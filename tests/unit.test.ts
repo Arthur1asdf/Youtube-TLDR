@@ -205,10 +205,15 @@ test('adaptive Codex only selects Luna for short, low-volume captions', () => {
   assert.equal(codexModel([{ start: 300, text: 'x'.repeat(8000) }], 'adaptive'), 'gpt-6-luna');
   assert.equal(codexModel([...SAMPLE, { start: 290, text: 'x'.repeat(8000) }], 'adaptive'), '');
 });
-test('cache is scoped to provider, language and local model', () => {
+test('cache is scoped to provider, language, Codex mode and local model', () => {
   const k = (language: string, s = defaults) => keyFor('aaaaaaaaaaa', language, s);
   assert.notEqual(k('en'), k('ja'));
   assert.notEqual(k('en'), k('en', { ...defaults, provider: 'claude' }));
+  assert.notEqual(k('en'), k('en', { ...defaults, codexMode: 'adaptive' }));
+  assert.equal(
+    k('en', { ...defaults, provider: 'claude' }),
+    k('en', { ...defaults, provider: 'claude', codexMode: 'adaptive' }),
+  );
   assert.notEqual(
     k('en', { ...defaults, provider: 'ollama', model: 'a' }),
     k('en', { ...defaults, provider: 'ollama', model: 'b' }),
