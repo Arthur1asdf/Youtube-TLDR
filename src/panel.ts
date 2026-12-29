@@ -1,4 +1,4 @@
-import { mark } from './card';
+import { logoNode } from './card';
 import { errors, providers, type Settings, type Provider } from './shared';
 import css from './panel.css?inline';
 import { usageMarkup, usagePanel } from './usage-panel';
@@ -20,13 +20,10 @@ export async function panel(
 ) {
   const prefs = { ...value };
   const r = root.shadowRoot || root.attachShadow({ mode: 'open' });
-  r.innerHTML =
-    '<style>' +
-    css +
-    '</style>' +
-    `
+  r.innerHTML = `
+ <style></style>
  <main>
-  <header><span class="icon">${mark}</span><h1>YouTube TLDR</h1><button id="view-usage" aria-controls="usage"></button>${options.close ? '<button class="x" aria-label="Close settings">×</button>' : ''}</header>
+  <header><span class="icon"></span><h1>YouTube TLDR</h1><button id="view-usage" aria-controls="usage"></button><button class="x" aria-label="Close settings">×</button></header>
   <section id="settings">
   <label class="line"><span><strong>Home summaries</strong><small id="caption">Summarize as you scroll</small></span><input type="checkbox" role="switch" id="enabled"></label>
   <label class="field">Which videos<select id="selection" aria-describedby="caption">
@@ -49,6 +46,9 @@ export async function panel(
   </section>
   ${usageMarkup}
  </main>`;
+  r.querySelector('style')!.textContent = css;
+  r.querySelector('.icon')!.append(logoNode());
+  if (!options.close) r.querySelector('.x')!.remove();
   const q = <T extends HTMLElement = HTMLElement>(id: string) => r.querySelector<T>('#' + id)!;
   const enabled = q<HTMLInputElement>('enabled'),
     selection = q<HTMLSelectElement>('selection'),

@@ -171,7 +171,8 @@ export function usagePanel(
     void readLimits();
   };
   function show(open: boolean) {
-    button.innerHTML = open ? '← Settings' : chart + 'Usage';
+    if (open) button.textContent = '← Settings';
+    else button.innerHTML = chart + 'Usage';
     button.setAttribute('aria-expanded', String(open));
     q('settings').hidden = open;
     usage.hidden = !open;
