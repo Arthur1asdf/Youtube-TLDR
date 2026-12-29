@@ -2,7 +2,7 @@
 
 Read the answer under each video on desktop YouTube Home. For lists, see the picks by name. Expand a summary to see the reasons and jump to each moment. Use your own Codex or Claude Code account, or a downloaded model in Ollama.
 
-**Developer preview · 0.1.5** — Chrome and Firefox builds, a local helper and an offline preview. This project is independent of YouTube and the AI providers.
+**Developer preview · 0.1.6** — Chrome and Firefox builds, a local helper and an offline preview. This project is independent of YouTube and the AI providers.
 
 ## See it first
 
@@ -37,6 +37,12 @@ The assistant can prepare everything up to browser approval. See [setup and remo
 Smart mode uses title and channel patterns on the page. It keeps reviews, reactions and breakdowns eligible. The patterns mainly recognize English labels and may miss a video or skip one you want. You can always request it with **Summarize**.
 
 Clicks go ahead of queued automatic work. While two cloud summaries or one local summary run, the helper can prepare captions for one more visible video. If you scroll past it before a model slot opens, the helper discards those captions. Long transcripts use compact numbered rows to fit more of the video in a single call while keeping the original timestamp references.
+
+## Choose a Codex model
+
+**Codex default** uses the CLI’s default model for every video. **Adaptive** tries GPT-6 Luna for short, straightforward videos. It keeps the default model for numbered lists, videos with at least three chapter or item labels, and transcripts with more than 8,000 characters or captions starting past five minutes. This choice happens on the device and needs no extra AI call. Caption timing is an estimate of video length.
+
+Choose **Codex model** in the popup and select **Test and enable**. The sample checks whether your account can use the selected mode. If Luna is unavailable, choose **Codex default**. Each mode keeps separate cached summaries. Both use short, temporary instructions and can process up to 128,000 bytes of encoded caption rows per call. The helper splits longer videos into excerpts and combines their key points.
 
 ## Check usage
 

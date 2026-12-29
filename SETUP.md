@@ -26,11 +26,13 @@ Use a current official CLI with subscription sign-in. Older versions lacking res
 
 **Chrome** — Visit `chrome://extensions`, enable Developer mode if you choose to use unpacked extensions, click **Load unpacked**, then select `dist/Chrome`. Pin YouTube TLDR from the extensions menu. Keep the folder in place. Reload the extension after replacing a build.
 
-**Firefox** — Use Firefox 140 or newer. Visit `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select `dist/Firefox/manifest.json`. Firefox removes temporary installations on restart. A permanent release requires Mozilla signing.
+**Firefox** — Use Firefox 140 or newer. Visit `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select `dist/Firefox/manifest.json`. Repeat this browser step after quitting Firefox. The helper stays installed. See [Mozilla’s guide to temporary add-ons](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/). A permanent release requires Mozilla signing.
 
 **In either browser** — Open the TLDR popup and select the provider. Review the data flow before choosing **Test and enable**. Refresh an existing YouTube Home tab once. Search results, watch pages, subscriptions and the Shorts viewer are outside scope.
 
 ## Troubleshooting
+
+- **Missing Codex model selector** — Update both the helper and extension, then select Codex in the popup. Adaptive uses GPT-6 Luna for short videos with simple transcripts. Select Codex default if your account does not offer Luna.
 
 - **Missing token counts** — Update both the extension and the helper. Rerun setup and reload the extension and any open Home tab. Choose **Test connection** in the popup and check **Usage**. The command-line doctor shows its own counts separately. If Codex limits are unavailable, check the signed-in CLI and use **Refresh**. The local totals work independently.
 
