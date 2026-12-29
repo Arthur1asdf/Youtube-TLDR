@@ -16,7 +16,7 @@ Paste this prompt into an AI assistant that can run commands on your computer.
 Set up YouTube TLDR from https://github.com/Arthur1asdf/Youtube-TLDR.git on my computer. Reuse the project folder if I already opened it, otherwise clone it into a permanent folder. Read SETUP.md, detect my OS, installed browsers and supported AI tools, and install the matching local helper. Use the prebuilt release if present. If there is more than one choice, ask me one question at a time. Guide me through any required browser confirmation and provider sign-in. Verify the installed helper with the included sample and report exactly what worked. Do not ask for API keys, change my existing AI configuration, or enable paid overages.
 ```
 
-The assistant can prepare everything up to browser approval. See [setup and removal](SETUP.md) for the exact steps. There are no store listings yet. Use the unpacked Chrome build or temporary Firefox add-on during development.
+The assistant can prepare everything up to browser approval. See [setup and removal](SETUP.md) for the exact steps. There are no store listings yet. A [Mozilla-signed Firefox file](SETUP.md#firefox) stays installed across restarts. For development, use the unpacked Chrome build or a temporary Firefox add-on.
 
 ## Using it
 

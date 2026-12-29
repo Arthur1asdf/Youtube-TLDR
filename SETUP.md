@@ -26,7 +26,14 @@ Use a current official CLI with subscription sign-in. Older versions lacking res
 
 **Chrome** — Visit `chrome://extensions`, enable Developer mode if you choose to use unpacked extensions, click **Load unpacked**, then select `dist/Chrome`. Pin YouTube TLDR from the extensions menu. Keep the folder in place. Reload the extension after replacing a build.
 
-**Firefox** — Use Firefox 140 or newer. Visit `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select `dist/Firefox/manifest.json`. Repeat this browser step after quitting Firefox. The helper stays installed. See [Mozilla’s guide to temporary add-ons](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/). A permanent release requires Mozilla signing.
+### Firefox
+
+Use desktop Firefox 140 or newer. Both options require the local helper from step 3.
+
+- **Signed installation** — If you have a Mozilla-signed YouTube TLDR `.xpi`, open `about:addons` and choose **Extensions**. Open the gear menu, choose **Install Add-on From File…**, select the `.xpi` and review the permissions. This installation survives restarts. Version 0.1.6 has no automatic update URL. To upgrade, install the newer signed file the same way and run the matching helper installer. See [Firefox’s file installation guide](https://support.mozilla.org/en-US/kb/find-and-install-add-ons-add-features-to-firefox).
+- **Temporary development build** — Visit `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select `dist/Firefox/manifest.json`. Repeat this browser step after quitting Firefox. The helper stays installed. See [Mozilla’s guide to temporary add-ons](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
+
+### Verify the connection
 
 **In either browser** — Open the TLDR popup and select the provider. Review the data flow before choosing **Test and enable**. Refresh an existing YouTube Home tab once. Search results, watch pages, subscriptions and the Shorts viewer are outside scope.
 
