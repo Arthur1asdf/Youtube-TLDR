@@ -116,7 +116,7 @@ export async function summarize(
       'points: Cite the first supporting DATA index per idea. Give a short label and a crisp reason, example or consequence (usually 8–16 words). Match the form to the content:',
       'insight: For talks and advice cover the answer AND distinct ideas throughout (4–7 for a rich talk, fewer for simple advice). Include every step and why. Add a one-sentence bottomLine only for a distinct, useful broader lesson.',
       'recap: For clips or news give the context and payoff, just the key moments, no forced lesson. Names optional. Leave bottomLine empty.',
-      'list: For picks or rankings give EVERY main item in order, one point each. name = shortest recognizable name with version, text = specific reason. Exclude sponsors and incidental mentions. Explain useful differences. Leave sentence and bottomLine empty.',
+      'list: For picks or rankings give EVERY main item in order, one point each. name = shortest recognizable name with version, text = specific reason. Use matching labels to resolve transcription errors silently. Exclude sponsors and incidental mentions. In explanation, summarize tradeoffs or buying advice when supported. Leave sentence and bottomLine empty.',
       count
         ? 'The title suggests ' +
           count +
