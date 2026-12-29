@@ -206,6 +206,7 @@ for (const name of ['chrome-mv3', 'firefox-mv2']) {
     );
     const details = summary()!.querySelector<HTMLElement>('#details')!;
     assert.ok(details.hidden);
+    assert.equal(details.childElementCount, 0);
     summary()!.querySelector('button')!.click();
     assert.equal(details.hidden, false);
     assert.equal(details.firstElementChild?.textContent, 'Longer <em>answer</em>.');
@@ -222,6 +223,10 @@ for (const name of ['chrome-mv3', 'firefox-mv2']) {
     assert.equal(summary()?.querySelector('button')?.textContent, 'Show less');
     summary()!.querySelector('button')!.click();
     assert.ok(details.hidden);
+    const firstTime = details.querySelector('a');
+    summary()!.querySelector('button')!.click();
+    assert.equal(details.querySelector('a'), firstTime);
+    assert.equal(details.querySelectorAll('a').length, 2);
     w.history.pushState({}, '', '/results?search_query=test');
     w.dispatchEvent(new w.Event('yt-navigate-finish'));
     await until(() => !document.querySelector('[data-tldr]'));

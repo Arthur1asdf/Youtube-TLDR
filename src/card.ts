@@ -4,6 +4,13 @@ export const mark =
   '<svg width="17" height="17" fill="none" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h9M3 15h6" stroke="currentColor" stroke-width="2.35" stroke-linecap="round"/><path d="M15.4 9.5c.8 3.4 1.4 4.2 4.4 5-3 .7-3.7 1.4-4.4 4.8-.7-3.4-1.4-4.1-4.4-4.8 3-.8 3.7-1.6 4.4-5Z" fill="currentColor"/></svg>';
 const arrow =
   '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// Parse the two static SVGs once per page, then clone them for each new card.
+const logo = document.createElement('template');
+logo.innerHTML = mark;
+const chevron = document.createElement('template');
+chevron.innerHTML = arrow;
+export const logoNode = () => logo.content.cloneNode(true);
+
 type CardOptions = {
   onSeek?: (time: number) => void;
   onRetry?: () => void;
@@ -30,12 +37,10 @@ export function cardNode(
   for (const e of ['click', 'pointerdown', 'mousedown', 'keydown'])
     section.addEventListener(e, (ev) => ev.stopPropagation());
   root.append(section);
-  const brand = document.createElement('b');
-  brand.innerHTML = mark + 'TLDR';
   if (state.kind === 'manual') {
     const request = document.createElement('button');
     request.type = 'button';
-    request.innerHTML = mark + 'Summarize';
+    request.append(logoNode(), 'Summarize');
     request.title = 'Generate a TLDR for this video';
     request.onclick = (event) => {
       event.preventDefault();
@@ -44,6 +49,8 @@ export function cardNode(
     section.append(request);
     return el;
   }
+  const brand = document.createElement('b');
+  brand.append(logoNode(), 'TLDR');
   section.append(brand);
   const label =
     state.kind === 'ready'
@@ -72,56 +79,62 @@ export function cardNode(
     takeaways.id = 'details';
     takeaways.hidden = !expanded;
     const { explanation, points, bottomLine } = state.result;
-    if (explanation) {
-      const intro = document.createElement('div');
-      intro.className = 'explanation';
-      intro.textContent = explanation;
-      takeaways.append(intro);
-    }
-    if (points.length > 1 || explanation) {
-      const heading = document.createElement('h4');
-      heading.textContent = points.length === 1 ? 'Key moment' : 'Key takeaways';
-      takeaways.append(heading);
-    }
-    for (const p of points) {
-      const a = document.createElement('a');
-      a.href = onSeek
-        ? '#sample-' + p.time
-        : 'https://www.youtube.com/watch?v=' + id + '&t=' + p.time + 's';
-      a.rel = 'noreferrer';
-      a.textContent = timecode(p.time);
-      a.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (onSeek) {
-          e.preventDefault();
-          onSeek(p.time);
-        }
-      });
-      const row = document.createElement('p');
-      const detail = document.createElement('span');
-      if (p.name) {
-        const name = document.createElement('strong');
-        name.textContent = p.name;
-        detail.append(name, ' — ');
+    const populate = () => {
+      if (explanation) {
+        const intro = document.createElement('div');
+        intro.className = 'explanation';
+        intro.textContent = explanation;
+        takeaways.append(intro);
       }
-      detail.append(p.text);
-      row.append(a, detail);
-      takeaways.append(row);
-    }
-    if (bottomLine) {
-      const conclusion = document.createElement('div');
-      conclusion.className = 'bottom-line';
-      const label = document.createElement('strong');
-      label.textContent = 'Bottom line';
-      conclusion.append(label, bottomLine);
-      takeaways.append(conclusion);
-    }
+      if (points.length > 1 || explanation) {
+        const heading = document.createElement('h4');
+        heading.textContent = points.length === 1 ? 'Key moment' : 'Key takeaways';
+        takeaways.append(heading);
+      }
+      for (const p of points) {
+        const a = document.createElement('a');
+        a.href = onSeek
+          ? '#sample-' + p.time
+          : 'https://www.youtube.com/watch?v=' + id + '&t=' + p.time + 's';
+        a.rel = 'noreferrer';
+        a.textContent = timecode(p.time);
+        a.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (onSeek) {
+            e.preventDefault();
+            onSeek(p.time);
+          }
+        });
+        const row = document.createElement('p');
+        const detail = document.createElement('span');
+        if (p.name) {
+          const name = document.createElement('strong');
+          name.textContent = p.name;
+          detail.append(name, ' — ');
+        }
+        detail.append(p.text);
+        row.append(a, detail);
+        takeaways.append(row);
+      }
+      if (bottomLine) {
+        const conclusion = document.createElement('div');
+        conclusion.className = 'bottom-line';
+        const label = document.createElement('strong');
+        label.textContent = 'Bottom line';
+        conclusion.append(label, bottomLine);
+        takeaways.append(conclusion);
+      }
+    };
     const btn = document.createElement('button');
+    const toggleText = document.createTextNode('');
+    btn.append(toggleText, chevron.content.cloneNode(true));
     btn.type = 'button';
     btn.setAttribute('aria-controls', 'details');
     const toggle = () => {
       btn.setAttribute('aria-expanded', String(!takeaways.hidden));
-      btn.innerHTML = (takeaways.hidden ? 'Show more' : 'Show less') + arrow;
+      toggleText.data = takeaways.hidden ? 'Show more' : 'Show less';
+      // Most cards stay collapsed. Create the timestamp links only on first expansion.
+      if (!takeaways.hidden && !takeaways.hasChildNodes()) populate();
     };
     toggle();
     btn.onclick = (e) => {
