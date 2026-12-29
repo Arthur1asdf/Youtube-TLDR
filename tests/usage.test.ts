@@ -110,13 +110,19 @@ for (const platform of ['chrome-mv3', 'firefox-mv2']) {
       let watched: Function,
         queries = 0;
       let savedMode: string | undefined;
+      const modelActions: string[] = [];
       const api = {
         runtime: {
           id: 'test',
           sendMessage: async (m: any) => {
             if (m.action === 'get') return { settings: { ...defaults, enabled: true, consent: true } };
-            if (m.action === 'info') return { models: [] };
+            if (m.action === 'info') return { models: [], adaptive: true };
+            if (m.action === 'test') {
+              modelActions.push('test ' + m.codexMode);
+              return { result: { sentence: 'Cycling saved time.' } };
+            }
             if (m.action === 'save') {
+              modelActions.push('save ' + m.settings.codexMode);
               savedMode = m.settings.selection;
               return { ok: true };
             }
@@ -182,6 +188,22 @@ for (const platform of ['chrome-mv3', 'firefox-mv2']) {
       q('#save').click();
       await delay(10);
       assert.equal(savedMode, 'manual');
+      const provider = q('#provider') as HTMLSelectElement;
+      provider.value = 'claude';
+      provider.dispatchEvent(new w.Event('change', { bubbles: true }));
+      assert.ok(q('#codex').hidden);
+      provider.value = 'codex';
+      provider.dispatchEvent(new w.Event('change', { bubbles: true }));
+      assert.equal(q('#codex').hidden, false);
+      const codex = q('#codex-mode') as HTMLSelectElement;
+      assert.equal(codex.value, 'default');
+      codex.value = 'adaptive';
+      codex.dispatchEvent(new w.Event('change', { bubbles: true }));
+      assert.equal(q('#save').textContent, 'Test and enable');
+      q('#save').click();
+      await delay(10);
+      assert.deepEqual(modelActions, ['save default', 'test adaptive', 'save adaptive']);
+      assert.equal(q('#save').textContent, 'Save and resume');
     },
   );
 }

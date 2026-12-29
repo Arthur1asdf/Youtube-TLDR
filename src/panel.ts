@@ -37,6 +37,10 @@ export async function panel(
   <label class="line"><span>Include Shorts</span><input type="checkbox" role="switch" id="shorts"></label>
   <label class="field">Summary language<select id="lang"></select></label>
   <label class="field">AI provider<select id="provider"><option value="codex">Codex</option><option value="claude">Claude Code</option><option value="ollama">Ollama</option></select></label>
+  <label class="field" id="codex" hidden>Codex model<select id="codex-mode">
+    <option value="default">Codex default</option>
+    <option value="adaptive">Adaptive · GPT-6 Luna on short videos</option>
+  </select></label>
   <label class="field" id="local" hidden>Local model<select id="model"></select></label>
   <p id="privacy"></p>
   <div id="message" role="status"></div>
@@ -50,6 +54,7 @@ export async function panel(
     selection = q<HTMLSelectElement>('selection'),
     shorts = q<HTMLInputElement>('shorts'),
     provider = q<HTMLSelectElement>('provider'),
+    codexMode = q<HTMLSelectElement>('codex-mode'),
     lang = q<HTMLSelectElement>('lang'),
     model = q<HTMLSelectElement>('model'),
     save = q<HTMLButtonElement>('save'),
@@ -71,8 +76,11 @@ export async function panel(
   shorts.checked = value.shorts;
   lang.value = value.language;
   provider.value = value.provider;
+  codexMode.value = value.codexMode ?? 'default';
   usagePanel(r, request, options.demo, options.onUsage);
-  const info = options.demo ? { models: ['Local model (sample)'] } : await request({ action: 'info' });
+  const info = options.demo
+    ? { models: ['Local model (sample)'], adaptive: true }
+    : await request({ action: 'info' });
   for (const m of info.models || []) model.add(new Option(m, m));
   if (!model.options.length) model.add(new Option('No downloaded models found', ''));
   if (value.model && info.models?.includes(value.model)) model.value = value.model;
@@ -82,6 +90,8 @@ export async function panel(
     prefs.shorts = shorts.checked;
     prefs.language = lang.value;
     prefs.provider = provider.value as Provider;
+    prefs.codexMode = codexMode.value as Settings['codexMode'];
+    q('codex').hidden = prefs.provider !== 'codex' || !info.adaptive;
     prefs.model = model.value;
     const local = prefs.provider === 'ollama';
     q('local').hidden = !local;
@@ -107,9 +117,17 @@ export async function panel(
       ? 'Save and pause'
       : options.demo
         ? 'Save settings'
-        : !value.consent || prefs.provider !== value.provider
+        : needsTest()
           ? 'Test and enable'
           : 'Save and resume';
+  }
+  function needsTest() {
+    return (
+      !value.consent ||
+      prefs.provider !== value.provider ||
+      (prefs.provider === 'codex' && prefs.codexMode !== value.codexMode) ||
+      (prefs.provider === 'ollama' && prefs.model !== value.model)
+    );
   }
   update();
   if (info.error || options.reason) msg(options.reason || errors.host!, true);
@@ -127,7 +145,12 @@ export async function panel(
       return false;
     }
     msg('Checking ' + providers[prefs.provider] + ' with a sample transcript…');
-    const result = await request({ action: 'test', provider: prefs.provider, model: prefs.model });
+    const result = await request({
+      action: 'test',
+      provider: prefs.provider,
+      model: prefs.model,
+      codexMode: prefs.codexMode,
+    });
     if (result?.result?.sentence) {
       msg('Connected · ' + result.result.sentence);
       return true;
@@ -159,11 +182,7 @@ export async function panel(
   save.onclick = () =>
     action(async () => {
       update();
-      const needsTest =
-        !value.consent ||
-        prefs.provider !== value.provider ||
-        (prefs.provider === 'ollama' && prefs.model !== value.model);
-      if (!options.demo && prefs.enabled && needsTest && !(await check())) return;
+      if (!options.demo && prefs.enabled && needsTest() && !(await check())) return;
       prefs.consent = prefs.enabled || value.consent;
       const saved = await request({ action: 'save', settings: prefs });
       if (!saved?.ok) {
